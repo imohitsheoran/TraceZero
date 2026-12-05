@@ -15,16 +15,17 @@ The default MVP is browser-first and requires no paid API server, database, Redi
 - [x] PR template, contribution rules, ADR template, dependency/license inventory, gitignore.
 - [x] Browser-local storage/hash/evidence export scaffold; no default API upload.
 - [ ] Fresh-machine build/test under 15 minutes demonstrated and recorded.
-- [ ] Frontend CI job green on corrected workflow run.
+- [x] Frontend CI job green: pnpm install, production build and ESLint passed.
 - [ ] Exact transitive dependency lockfiles committed and verified.
 - [ ] Secret scanning enabled and verified in GitHub settings.
 - [ ] At least one reviewer process demonstrated on a PR.
 
 ## Verified CI evidence
-- CMake configure/build and CTest: 4/4 tests passed with ASan/UBSan on workflow run 47531166904.
-- Python Ruff, schema generation check, crash corpus generation and pytest: 7/7 passed on workflow run 47531166904.
-- Java corpus: 80 .class files generated from 20 owned .java sources across Java 8/11/17/21 on workflow run 47531166904.
-- Frontend job was blocked by CI setup issues and is being rerun after fixes. No frontend green result is claimed yet.
+- CMake configure/build and CTest: 4/4 tests passed with ASan/UBSan on workflow run 47531225379.
+- Python Ruff, schema generation check, crash corpus generation and pytest: 7/7 passed on workflow run 47531225379.
+- Java corpus: 80 .class files generated from 20 owned .java sources across Java 8/11/17/21 on workflow run 47531225379.
+- Frontend pnpm install, TypeScript/Vite production build, and ESLint all passed on workflow run 47531225379.
+- All four CI jobs passed on workflow run 47531225379.
 
 ## Handoff note
 Implemented repository scaffolding, local browser persistence, frontend static shell, Python/C foundations, and CI. The frontend currently performs local SHA-256 and a minimal magic-byte classification only; it is not yet a Java class/JAR parser. C11 core does not yet include strbuf, hashmap, canonical JSON streaming, or full limit/error modules. The default browser workflow is not yet connected to C/WASM. Do not claim full investigation capability until later tasks and acceptance tests pass.
