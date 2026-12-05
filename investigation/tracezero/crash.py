@@ -18,27 +18,55 @@ def redact_sensitive(text:str):
     return text,found
 
 def parse_stacktrace(text:str,artifact:bytes|None=None,redact:bool=False)->dict:
-    raw=artifact if artifact is not None else text.encode("utf-8",errors="replace"); sensitive=detect_sensitive(text)
+    raw=artifact if artifact is not None else text.encode("utf-8",errors="replace")
+    sensitive=detect_sensitive(text)
     if redact:text,_=redact_sensitive(text)
-    lines=text.splitlines(); exceptions=[]; current=None; thread=None; warnings=[]
+    lines=text.splitlines(); exceptions=[]; current=None; root=None; last_cause=None; thread=None; warnings=[]
     for no,line in enumerate(lines,1):
         if line.startswith('Exception in thread '):
-            m=re.match(r'Exception in thread "([^"]+)"\s+(.+)',line); thread=m.group(1) if m else None; line=m.group(2) if m else line
-        m=CAUSE.match(line) or SUPP.match(line) or HEADER.match(line)
-        if m and m.groupdict().get("type"):
-            current={"type":m.group("type"),"message":m.group("message") or "","frames":[],"caused_by":None,"suppressed":[],"omitted_frames":0,"raw_line_no":no}; exceptions.append(current); continue
+            m=re.match(r'Exception in thread "([^"]+)"\\s+(.+)',line)
+            thread=m.group(1) if m else None
+            line=m.group(2) if m else line
+        cause=CAUSE.match(line); suppressed=SUPP.match(line); header=HEADER.match(line)
+        match=cause or suppressed or header
+        if match and match.groupdict().get("type"):
+            relation="caused_by" if cause else "suppressed" if suppressed else "root"
+            parent=(last_cause if last_cause is not None else root) if cause else root if suppressed else None
+            current={
+                "type":match.group("type"),"message":match.group("message") or "",
+                "frames":[],"caused_by":None,"suppressed":[],"omitted_frames":0,
+                "raw_line_no":no,"relation":relation,
+            }
+            index=len(exceptions); exceptions.append(current)
+            if relation=="root":
+                root=index; last_cause=None
+            elif relation=="caused_by":
+                if parent is not None:
+                    exceptions[parent]["caused_by"]=index
+                    current["parent_exception_index"]=parent
+                last_cause=index
+            elif relation=="suppressed" and parent is not None:
+                exceptions[parent]["suppressed"].append(index)
+                current["parent_exception_index"]=parent
+            continue
         m=OMIT.match(line)
-        if m and current:current["omitted_frames"]+=int(m.group(1)); continue
+        if m and current is not None:
+            current["omitted_frames"]+=int(m.group(1)); continue
         m=FRAME.match(line)
-        if m and current:
+        if m and current is not None:
             source=m.group("source"); file=None; ln=None; native=source=="Native Method"
             if source not in ("Native Method","Unknown Source",""):
-                z=re.match(r"^(.*?)(?::(\d+))?$",source); file=z.group(1); ln=int(z.group(2)) if z and z.group(2) else None
-            current["frames"].append({"class":m.group("class"),"method":m.group("method"),"file":file,"line":ln,"native":native,"module":m.group("module"),"raw_line_no":no,"raw":lines[no-1]})
-    for i,e in enumerate(exceptions):
-        if i>0:e["parent_exception_index"]=i-1; exceptions[i-1]["caused_by"]=i
+                z=re.match(r"^(.*?)(?::(\\d+))?$",source); file=z.group(1); ln=int(z.group(2)) if z and z.group(2) else None
+            current["frames"].append({
+                "class":m.group("class"),"method":m.group("method"),"file":file,"line":ln,
+                "native":native,"module":m.group("module"),"raw_line_no":no,"raw":lines[no-1],
+            })
     if not exceptions:warnings.append("no stack-trace exception header recognized")
-    return {"artifact_sha256":hashlib.sha256(raw).hexdigest(),"kind":"java_stacktrace","exceptions":exceptions,"thread":{"name":thread},"jvm":{},"warnings":warnings,"sensitive_patterns":sensitive,"redacted":redact}
+    return {
+        "artifact_sha256":hashlib.sha256(raw).hexdigest(),"kind":"java_stacktrace",
+        "exceptions":exceptions,"thread":{"name":thread},"jvm":{},"warnings":warnings,
+        "sensitive_patterns":sensitive,"redacted":redact,
+    }
 
 def parse_hs_err(text:str,artifact:bytes|None=None)->dict:
     raw=artifact if artifact is not None else text.encode()
