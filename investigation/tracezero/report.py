@@ -162,7 +162,9 @@ def verify_tzpkg(data: bytes) -> dict[str, Any]:
             for entry in entries:
                 if entry.file_size > MAX_MEMBER_BYTES or entry.file_size > max(1, entry.compress_size) * 200:
                     raise ValueError(f"package member exceeds safety limits: {entry.filename}")
-                if not (entry.external_attr >> 16) & stat.S_IFREG:
+                mode = entry.external_attr >> 16
+                file_type = stat.S_IFMT(mode)
+                if file_type not in (0, stat.S_IFREG):
                     raise ValueError(f"non-regular package member: {entry.filename}")
             if "manifest.json" not in names:
                 raise ValueError("manifest.json missing")
