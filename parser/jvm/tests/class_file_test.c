@@ -148,7 +148,7 @@ int main(int argc,char **argv){
   cp[4].tag=1;cp[4].bytes=module_attr_name;cp[4].length=(uint16_t)(sizeof(module_attr_name)-1u);
   cp[5].tag=19;cp[5].a=6;
   cp[6].tag=1;cp[6].bytes=module_name;cp[6].length=(uint16_t)(sizeof(module_name)-1u);
-  cf.constant_pool=cp;cf.constant_pool_count=7;cf.source=record_good;cf.source_length=sizeof(record_good);
+  cf.constant_pool=cp;cf.constant_pool_count=7;cf.major_version=61;cf.source=record_good;cf.source_length=sizeof(record_good);
   a.name_index=3;a.length=sizeof(record_good);
   assert(tz_jvm_validate_attribute(&cf,&a)==1);
   cp[2].bytes=void_desc;cp[2].length=1;
