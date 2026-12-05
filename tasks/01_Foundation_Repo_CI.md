@@ -16,7 +16,6 @@ The default MVP is browser-first and requires no paid API server, database, Redi
 - [x] Browser-local storage/hash/evidence export scaffold; no default API upload.
 - [ ] Fresh-machine build/test under 15 minutes demonstrated and recorded.
 - [x] Frontend CI job green: pnpm install, production build and ESLint passed.
-- [ ] Exact transitive dependency lockfiles committed and verified.
 - [ ] Secret scanning enabled and verified in GitHub settings.
 - [ ] At least one reviewer process demonstrated on a PR.
 
