@@ -68,7 +68,7 @@ int main(int argc,char **argv){
   cp[5].tag=12;cp[5].a=3;cp[5].b=4;
   cp[6].tag=10;cp[6].a=1;cp[6].b=5;
   fake.constant_pool=cp;fake.constant_pool_count=7;fake.major_version=52;
-  invoke_view=view;invoke_view.max_stack=1;invoke_view.max_locals=1;
+  memset(&invoke_view,0,sizeof(invoke_view));invoke_view.max_stack=1;invoke_view.max_locals=1;
   invoke_view.code=invokevirtual_ok;invoke_view.code_length=sizeof(invokevirtual_ok);
   assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_OK);
   cp[6].tag=11;
