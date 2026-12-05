@@ -82,8 +82,9 @@ def validate_record(
     if record.get("record_type", "evidence") == "evidence":
         source = record.get("source")
         if record.get("verified") is True and source == "model_hypothesis":
-            by_id = {item.get("id"): item for item in (records or []) if isinstance(item, dict)}
-            supported = [by_id.get(ref) for ref in record.get("supports", [])]
+            by_id = {item.get("id"): item for item in (records or []) if isinstance(item, dict) and isinstance(item.get("id"), str)}
+            refs = record.get("supports", [])
+            supported = [by_id.get(ref) for ref in refs if isinstance(ref, str)] if isinstance(refs, list) else []
             if not any(
                 item and item.get("source") in {"parser", "experiment"}
                 for item in supported
@@ -101,7 +102,7 @@ def validate_record(
 def validate_records(records: list[dict[str, Any]], schema_path: Path = SCHEMA) -> list[str]:
     if not isinstance(records, list):
         return ["evidence collection must be a JSON array"]
-    ids = [item.get("id") for item in records if isinstance(item, dict)]
+    ids = [item.get("id") for item in records if isinstance(item, dict) and isinstance(item.get("id"), str)]
     errors = [f"duplicate evidence id: {item}" for item in sorted({x for x in ids if ids.count(x) > 1})]
     known = set(ids)
     for record in records:
@@ -121,7 +122,7 @@ def validate_records(records: list[dict[str, Any]], schema_path: Path = SCHEMA) 
             if ref not in known:
                 errors.append(f"{record_id}: unresolved evidence reference {ref}")
         superseded_by = record.get("superseded_by")
-        if superseded_by and superseded_by not in known:
+        if isinstance(superseded_by, str) and superseded_by and superseded_by not in known:
             errors.append(f"{record_id}: unresolved superseded_by reference {superseded_by}")
         errors.extend(f"{record_id}: {message}" for message in validate_record(record, schema_path, records))
     return errors
