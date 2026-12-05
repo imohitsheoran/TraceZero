@@ -13,6 +13,7 @@ jobs:
       - run: ruff check .
       - run: python schemas/generate_types.py
       - run: git diff --exit-code -- schemas/evidence.ts
+      - run: python corpus/crashes/generate.py
       - run: pytest
   c-core:
     runs-on: ubuntu-latest
