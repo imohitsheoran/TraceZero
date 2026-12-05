@@ -253,8 +253,8 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
    }
   } else if(op==0xaa) {
    size_t pad=(4u-(pc&3u))&3u; int32_t def,low,high; size_t count,k;
-   if(pad>v->code_length-pc){ok=0;break;} pc+=pad;
-   if(v->code_length-pc<12u){ok=0;break;}
+   if(pad>v->code_length-pc){ok=0;break;} {size_t z;for(z=0;z<pad;z++)if(v->code[pc+z]!=0u)ok=0;} pc+=pad;
+   if(!ok||v->code_length-pc<12u){ok=0;break;}
    def=(int32_t)((uint32_t)v->code[pc]<<24|(uint32_t)v->code[pc+1]<<16|(uint32_t)v->code[pc+2]<<8|v->code[pc+3]);pc+=4;
    low=(int32_t)((uint32_t)v->code[pc]<<24|(uint32_t)v->code[pc+1]<<16|(uint32_t)v->code[pc+2]<<8|v->code[pc+3]);pc+=4;
    high=(int32_t)((uint32_t)v->code[pc]<<24|(uint32_t)v->code[pc+1]<<16|(uint32_t)v->code[pc+2]<<8|v->code[pc+3]);pc+=4;
@@ -263,8 +263,8 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
    for(k=0;k<count;k++)pc+=4u;
   } else if(op==0xab) {
    size_t pad=(4u-(pc&3u))&3u; int32_t pairs; size_t k; int32_t prev=INT32_MIN;
-   if(pad>v->code_length-pc){ok=0;break;}pc+=pad;
-   if(v->code_length-pc<8u){ok=0;break;}pc+=4u;
+   if(pad>v->code_length-pc){ok=0;break;} {size_t z;for(z=0;z<pad;z++)if(v->code[pc+z]!=0u)ok=0;} pc+=pad;
+   if(!ok||v->code_length-pc<8u){ok=0;break;}pc+=4u;
    pairs=(int32_t)((uint32_t)v->code[pc]<<24|(uint32_t)v->code[pc+1]<<16|(uint32_t)v->code[pc+2]<<8|v->code[pc+3]);pc+=4;
    if(pairs<0||(uint64_t)pairs>((v->code_length-pc)/8u)){ok=0;break;}
    for(k=0;k<(size_t)pairs;k++){int32_t key=(int32_t)((uint32_t)v->code[pc]<<24|(uint32_t)v->code[pc+1]<<16|(uint32_t)v->code[pc+2]<<8|v->code[pc+3]);pc+=4;if(k&&key<=prev){ok=0;break;}prev=key;pc+=4;}
@@ -294,9 +294,9 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
   if(op>=0x99u&&op<=0xa8u){rel=(int16_t)((v->code[pc+1]<<8)|v->code[pc+2]);len=3u;}
   else if(op==0xc6u||op==0xc7u){rel=(int16_t)((v->code[pc+1]<<8)|v->code[pc+2]);len=3u;}
   else if(op==0xc8u||op==0xc9u){rel=(int32_t)((uint32_t)v->code[pc+1]<<24|(uint32_t)v->code[pc+2]<<16|(uint32_t)v->code[pc+3]<<8|v->code[pc+4]);len=5u;}
-  else if(op==0xaa||op==0xab){size_t pad=(4u-((pc+1u)&3u))&3u;size_t q=pc+1u+pad;int32_t d=(int32_t)((uint32_t)v->code[q]<<24|(uint32_t)v->code[q+1]<<16|(uint32_t)v->code[q+2]<<8|v->code[q+3]);int64_t dest=(int64_t)start+d;if(dest<0||dest>=v->code_length||!boundary[(size_t)dest])ok=0;
-   if(op==0xaa){int32_t lo=(int32_t)((uint32_t)v->code[q+8]<<24|(uint32_t)v->code[q+9]<<16|(uint32_t)v->code[q+10]<<8|v->code[q+11]);int32_t hi=(int32_t)((uint32_t)v->code[q+12]<<24|(uint32_t)v->code[q+13]<<16|(uint32_t)v->code[q+14]<<8|v->code[q+15]);len=1u+pad+12u+(size_t)((int64_t)hi-lo+1)*4u;}
-   else {int32_t n=(int32_t)((uint32_t)v->code[q+4]<<24|(uint32_t)v->code[q+5]<<16|(uint32_t)v->code[q+6]<<8|v->code[q+7]);len=1u+pad+8u+(size_t)n*8u;}
+  else if(op==0xaa||op==0xab){size_t pad=(4u-((pc+1u)&3u))&3u;size_t q=pc+1u+pad,k;int32_t d=(int32_t)((uint32_t)v->code[q]<<24|(uint32_t)v->code[q+1]<<16|(uint32_t)v->code[q+2]<<8|v->code[q+3]);int64_t dest=(int64_t)start+d;if(dest<0||dest>=v->code_length||!boundary[(size_t)dest])ok=0;
+   if(op==0xaa){int32_t lo=(int32_t)((uint32_t)v->code[q+8]<<24|(uint32_t)v->code[q+9]<<16|(uint32_t)v->code[q+10]<<8|v->code[q+11]);int32_t hi=(int32_t)((uint32_t)v->code[q+12]<<24|(uint32_t)v->code[q+13]<<16|(uint32_t)v->code[q+14]<<8|v->code[q+15]);size_t n=(size_t)((int64_t)hi-lo+1);for(k=0;k<n;k++){size_t z=q+16u+k*4u;int32_t off=(int32_t)((uint32_t)v->code[z]<<24|(uint32_t)v->code[z+1]<<16|(uint32_t)v->code[z+2]<<8|v->code[z+3]);int64_t t=(int64_t)start+off;if(t<0||t>=v->code_length||!boundary[(size_t)t])ok=0;}len=1u+pad+12u+n*4u;}
+   else {int32_t n=(int32_t)((uint32_t)v->code[q+4]<<24|(uint32_t)v->code[q+5]<<16|(uint32_t)v->code[q+6]<<8|v->code[q+7]);for(k=0;k<(size_t)n;k++){size_t z=q+12u+k*8u;int32_t off=(int32_t)((uint32_t)v->code[z+4]<<24|(uint32_t)v->code[z+5]<<16|(uint32_t)v->code[z+6]<<8|v->code[z+7]);int64_t t=(int64_t)start+off;if(t<0||t>=v->code_length||!boundary[(size_t)t])ok=0;}len=1u+pad+8u+(size_t)n*8u;}
   }
   if(rel){int64_t dest=(int64_t)start+rel;if(dest<0||dest>=v->code_length||!boundary[(size_t)dest])ok=0;}
   if(op==0xc4){len=(v->code[pc+1]==0x84u)?6u:4u;}
