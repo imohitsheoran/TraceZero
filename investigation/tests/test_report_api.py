@@ -31,3 +31,17 @@ def test_report_json_html_and_package_endpoints():
 def test_report_api_rejects_invalid_evidence_shape():
     response = client.post("/v1/reports", json={"investigation": {}, "evidence": "not-an-array"})
     assert response.status_code == 422
+
+
+def test_stacktrace_endpoint_supports_explicit_redaction():
+    response = client.post(
+        "/v1/inspect/stacktrace?redact=true",
+        files={"file": ("crash.txt",
+            b"java.lang.IllegalStateException: token=secret123\\n\\tat a.B.run(B.java:7)\\n",
+            "text/plain")},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["redacted"] is True
+    assert "secret123" not in str(payload["exceptions"])
+    assert payload["exceptions"][0]["frames"][0]["line"] == 7
