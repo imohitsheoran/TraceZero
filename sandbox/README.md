@@ -1,0 +1,1 @@
+Phase 5 only. No uploaded Java bytecode is executed in Phase 1. Any future reproduction runner must be isolated, resource-limited, and disabled by default.
