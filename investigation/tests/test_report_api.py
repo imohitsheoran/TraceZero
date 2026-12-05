@@ -45,3 +45,42 @@ def test_stacktrace_endpoint_supports_explicit_redaction():
     assert payload["redacted"] is True
     assert "secret123" not in str(payload["exceptions"])
     assert payload["exceptions"][0]["frames"][0]["line"] == 7
+
+def test_jar_inspection_endpoint_parses_class_entries(tmp_path):
+    import subprocess
+    import zipfile
+
+    source = tmp_path / "JarApiSample.java"
+    source.write_text("public class JarApiSample { public int value() { return 3; } }", encoding="utf-8")
+    subprocess.run(["javac", "-g", "-d", str(tmp_path), str(source)], check=True, capture_output=True)
+    class_bytes = (tmp_path / "JarApiSample.class").read_bytes()
+    jar_path = tmp_path / "sample.jar"
+    with zipfile.ZipFile(jar_path, "w") as archive:
+        archive.writestr("JarApiSample.class", class_bytes)
+        archive.writestr("config.properties", "mode=test")
+
+    response = client.post(
+        "/v1/inspect/jar",
+        files={"file": ("sample.jar", jar_path.read_bytes(), "application/java-archive")},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["class_count"] == 1
+    assert payload["resource_count"] == 1
+    assert payload["classes"][0]["class_name"] == "JarApiSample"
+    assert payload["classes"][0]["method_count"] >= 1
+
+
+def test_jar_inspection_endpoint_rejects_zip_slip_paths():
+    import io
+    import zipfile
+
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as archive:
+        archive.writestr("../escape.class", b"not a class")
+    response = client.post(
+        "/v1/inspect/jar",
+        files={"file": ("unsafe.jar", data.getvalue(), "application/java-archive")},
+    )
+    assert response.status_code == 422
+    assert "unsafe JAR entry path" in response.text
