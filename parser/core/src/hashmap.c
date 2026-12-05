@@ -57,7 +57,7 @@ int tz_hashmap_put(TzHashMap *map, const char *key, void *value, void **old_valu
         if (found) { if (old_value != NULL) *old_value = map->entries[slot].value; map->entries[slot].value = value; return 1; }
     }
     if (map->len >= map->max_items) { map->err = 1; return 0; }
-    if (map->cap == 0u || map->len + 1u > (map->cap / 10u) * 7u) {
+    if (map->cap == 0u || map->len + 1u > map->cap - map->cap / 3u) {
         if (!grow(map)) return 0;
     }
     slot = find_slot(map, key, len, hash, &found);
