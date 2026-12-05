@@ -660,7 +660,8 @@ static int validate_local_operands(const TzJvmCodeView *v,uint8_t op,size_t pc) 
 }
 static TzJvmStatus validate_bytecode_internal(const TzJvmClass *cf,const TzJvmCodeView *v,size_t *error_pc,uint32_t *error_detail) {
  uint8_t *boundary; size_t pc=0u,bad_pc=0u; int ok=1;
- if(error_pc)*error_pc=0u;if(error_detail)*error_detail=0u;
+ if(error_pc)*error_pc=0u;
+ if(error_detail)*error_detail=0u;
  if(!cf||!v||!v->code||v->code_length==0u||v->code_length>65535u)return TZ_JVM_E_ARGUMENT;
  boundary=(uint8_t*)calloc((size_t)v->code_length+1u,1u);
  if(!boundary)return TZ_JVM_E_LIMIT;
