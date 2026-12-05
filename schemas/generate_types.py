@@ -46,9 +46,9 @@ def render(schema: dict[str, Any]) -> tuple[str, str]:
         if "$ref" in spec:
             return root_names.get(spec["$ref"].split("/")[-1], pascal(spec["$ref"].split("/")[-1]))
         if "const" in spec:
-            return f"Literal[{spec['const']!r}]"
+            return f"Literal[{json.dumps(spec['const'])}]"
         if "enum" in spec:
-            return "Literal[" + ", ".join(repr(x) for x in spec["enum"]) + "]"
+            return "Literal[" + ", ".join(json.dumps(x) for x in spec["enum"]) + "]"
         typ = spec.get("type")
         if isinstance(typ, list):
             return " | ".join(py_type({"type": x}, name) for x in typ)
