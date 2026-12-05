@@ -104,10 +104,13 @@ int main(int argc,char **argv){
   static const uint8_t ann_name[]="RuntimeVisibleAnnotations";
   static const uint8_t type_name[]="RuntimeVisibleTypeAnnotations";
   static const uint8_t default_name[]="AnnotationDefault";
+  static const uint8_t parameter_name[]="RuntimeVisibleParameterAnnotations";
   uint8_t good[]={0,1,0,1,0,2,'I',0,3};
   uint8_t bad_tag[]={0,1,0,1,0,2,'X',0,3};
   uint8_t type_good[]={0,1,0x13,0,0,0,1,0,2,'I',0,3};
   uint8_t default_good[]={'I',0,3};
+  uint8_t parameter_good[]={1,0,1,0,1,0,2,'I',0,3};
+  uint8_t nested_array_good[]={0,1,0,1,0,2,'[',0,1,'I',0,3};
   TzJvmCpEntry cp[5];TzJvmClass cf;TzJvmAttribute a;
   memset(cp,0,sizeof(cp));memset(&cf,0,sizeof(cf));memset(&a,0,sizeof(a));
   cp[1].tag=1;cp[1].bytes=ann_desc;cp[1].length=5;
@@ -124,6 +127,12 @@ int main(int argc,char **argv){
   assert(tz_jvm_validate_annotation_attribute(&cf,&a)==1);
   cp[4].bytes=default_name;cp[4].length=(uint16_t)(sizeof(default_name)-1u);
   cf.source=default_good;cf.source_length=sizeof(default_good);a.length=sizeof(default_good);
+  assert(tz_jvm_validate_annotation_attribute(&cf,&a)==1);
+  cp[4].bytes=parameter_name;cp[4].length=(uint16_t)(sizeof(parameter_name)-1u);
+  cf.source=parameter_good;cf.source_length=sizeof(parameter_good);a.length=sizeof(parameter_good);
+  assert(tz_jvm_validate_annotation_attribute(&cf,&a)==1);
+  cp[4].bytes=ann_name;cp[4].length=(uint16_t)(sizeof(ann_name)-1u);
+  cf.source=nested_array_good;cf.source_length=sizeof(nested_array_good);a.length=sizeof(nested_array_good);
   assert(tz_jvm_validate_annotation_attribute(&cf,&a)==1);
  }
  {
