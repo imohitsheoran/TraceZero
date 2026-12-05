@@ -24,7 +24,7 @@ def parse_stacktrace(text:str,artifact:bytes|None=None,redact:bool=False)->dict:
     lines=text.splitlines(); exceptions=[]; current=None; root=None; last_cause=None; thread=None; warnings=[]
     for no,line in enumerate(lines,1):
         if line.startswith('Exception in thread '):
-            m=re.match(r'Exception in thread "([^"]+)"\\s+(.+)',line)
+            m=re.match(r'Exception in thread "([^"]+)"\s+(.+)',line)
             thread=m.group(1) if m else None
             line=m.group(2) if m else line
         cause=CAUSE.match(line); suppressed=SUPP.match(line); header=HEADER.match(line)
@@ -56,7 +56,7 @@ def parse_stacktrace(text:str,artifact:bytes|None=None,redact:bool=False)->dict:
         if m and current is not None:
             source=m.group("source"); file=None; ln=None; native=source=="Native Method"
             if source not in ("Native Method","Unknown Source",""):
-                z=re.match(r"^(.*?)(?::(\\d+))?$",source); file=z.group(1); ln=int(z.group(2)) if z and z.group(2) else None
+                z=re.match(r"^(.*?)(?::(\d+))?$",source); file=z.group(1); ln=int(z.group(2)) if z and z.group(2) else None
             current["frames"].append({
                 "class":m.group("class"),"method":m.group("method"),"file":file,"line":ln,
                 "native":native,"module":m.group("module"),"raw_line_no":no,"raw":lines[no-1],
