@@ -18,7 +18,7 @@ Status: **IN PROGRESS — modules and regression tests implemented; full fuzz du
 - [x] Raw pointer arithmetic and allocation-size audit documented.
 - [x] Reader and MUTF-8 libFuzzer targets plus scheduled 30-minute fuzz workflow.
 - [x] All eight CTest suites pass with ASan/UBSan on CI workflow run 47534104827.
-- [ ] Full 30-minute fuzz soak completes without a crash (nightly workflow scheduled; 30-second per-target smoke is running in CI).
+- [ ] Full 30-minute fuzz soak completes without a crash (nightly workflow scheduled; 30-second reader and 30-second MUTF-8 smoke runs passed in workflow 47534104827).
 
 ## Default limits
 - File: 64 MiB
