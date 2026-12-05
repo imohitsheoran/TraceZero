@@ -40,6 +40,10 @@ int main(int argc,char **argv){
  assert(tz_jvm_validate_descriptor((const uint8_t *)"(IJ[Ljava/lang/String;)V",24u,1));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lbroken",7u,0));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"(V)V",4u,1));
+ {
+  char decoded[32];size_t decoded_len=0u;int is_hex=0;
+  assert(tz_jvm_cp_utf8_decode(&c,2u,decoded,sizeof(decoded),&decoded_len,&is_hex)==0);
+ }
  if(argc>1){
   FILE *fp=fopen(argv[1],"rb");long sz;uint8_t *bytes;uint16_t i,j;
   assert(fp!=NULL);assert(fseek(fp,0,SEEK_END)==0);sz=ftell(fp);assert(sz>0&&sz<64*1024*1024);
