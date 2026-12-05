@@ -37,7 +37,7 @@ def test_stacktrace_endpoint_supports_explicit_redaction():
     response = client.post(
         "/v1/inspect/stacktrace?redact=true",
         files={"file": ("crash.txt",
-            b"java.lang.IllegalStateException: token=secret123\\n\\tat a.B.run(B.java:7)\\n",
+            b"java.lang.IllegalStateException: token=secret123\n\tat a.B.run(B.java:7)\n",
             "text/plain")},
     )
     assert response.status_code == 200
