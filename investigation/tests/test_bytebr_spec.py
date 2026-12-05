@@ -28,4 +28,4 @@ def test_bytebr_instruction_encoding_is_resolved_object_form():
     assert instruction["operand"]["kind"] == "method"
     broken = json.loads(json.dumps(example))
     broken["types"][0]["methods"][0]["code"]["instructions"][2]["operand"] = {"kind": "method", "constant_pool_index": 12}
-    assert list(Draft202012Validator(schema).iter_errors(broken)) == []
+    assert list(Draft202012Validator(schema).iter_errors(broken))
