@@ -30,3 +30,32 @@ def test_stacktrace_redaction_does_not_change_artifact_fingerprint():
     assert normal["artifact_sha256"] == redacted["artifact_sha256"]
     assert redacted["redacted"] is True
     assert "secret-value" not in str(redacted["exceptions"])
+
+
+def test_thread_dump_extracts_thread_metadata_locks_and_deadlock():
+    from tracezero.crash import parse_thread_dump
+
+    text = (
+        '"main" #1 daemon prio=5 os_prio=0 tid=0x0001 nid=0x10 waiting on condition\n'
+        '   java.lang.Thread.State: BLOCKED (on object monitor)\n'
+        '   at app.A.run(A.java:10)\n'
+        '   - waiting to lock <0x123> (a java.lang.Object)\n'
+        '   - locked <0x456> (a java.lang.Object)\n'
+        '"worker" #2 prio=6 os_prio=1 tid=0x0002 nid=0x20 runnable\n'
+        '   java.lang.Thread.State: RUNNABLE\n'
+        '   at app.B.work(B.java:22)\n'
+        'Found one Java-level deadlock:\n'
+        '=============================\n'
+        'main waits for worker\n'
+    )
+    parsed = parse_thread_dump(text)
+    assert parsed["deadlock_detected"] is True
+    assert "main waits for worker" in parsed["deadlock_report"]
+    main, worker = parsed["threads"]
+    assert main["name"] == "main" and main["daemon"] is True
+    assert main["priority"] == 5 and main["tid"] == "0x0001"
+    assert main["state"].startswith("BLOCKED")
+    assert main["locks"][0]["kind"] == "waiting to lock"
+    assert main["locks"][1]["kind"] == "locked"
+    assert main["parsed_frames"][0]["line"] == 10
+    assert worker["state"] == "RUNNABLE"
