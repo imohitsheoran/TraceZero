@@ -115,7 +115,7 @@ def render(schema: dict[str, Any]) -> tuple[str, str]:
         ts_lines.append(ts_interface(name, spec))
         ts_lines.append("")
 
-    py_lines = ["# Generated from schemas/evidence.schema.json; do not edit.", "from typing import Literal, NotRequired, TypedDict", ""]
+    py_lines = ["# Generated from schemas/evidence.schema.json; do not edit.", "from __future__ import annotations", "from typing import Literal, NotRequired, TypedDict", ""]
     for name, spec in py_named.items():
         py_lines.append(py_interface(name, spec))
         py_lines.append("")
