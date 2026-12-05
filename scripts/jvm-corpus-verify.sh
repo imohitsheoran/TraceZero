@@ -20,6 +20,15 @@ if (( ${#classes[@]} < 10000 )); then
 fi
 for ((i=0; i<10000; i+=200)); do
   batch=( "${classes[@]:i:200}" )
-  "$verifier" "${batch[@]}"
+  if ! "$verifier" "${batch[@]}"; then
+    for class_file in "${batch[@]}"; do
+      if ! "$verifier" "$class_file"; then
+        echo "javap diagnostic for rejected class: $class_file" >&2
+        javap -v -c -p "$class_file" >&2 || true
+        exit 1
+      fi
+    done
+    exit 1
+  fi
 done
 echo "JDK corpus acceptance passed: 10,000 class files"
