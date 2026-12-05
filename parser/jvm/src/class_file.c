@@ -343,6 +343,9 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
  (void)len;
  return 1; /* Unknown attributes are deliberately opaque. */
 }
+int tz_jvm_validate_attribute(const TzJvmClass *cf,const TzJvmAttribute *attribute) {
+ return validate_fixed_attribute(cf,attribute);
+}
 static int build_instruction_boundary_map(const TzJvmCodeView *code,uint8_t *map) {
  size_t pc=0u;
  memset(map,0,(size_t)code->code_length+1u);
