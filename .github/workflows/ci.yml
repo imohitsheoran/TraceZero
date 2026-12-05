@@ -50,3 +50,18 @@ jobs:
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm build
       - run: pnpm lint
+
+  fresh-machine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download source snapshot
+        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/main" | tar -xz --strip-components=1
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Run documented clean-machine verification
+        run: time sh scripts/verify.sh
