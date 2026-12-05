@@ -18,7 +18,9 @@ jobs:
       - run: python schemas/generate_types.py
       - run: diff -u /tmp/evidence.ts schemas/evidence.ts || true
       - run: cmp /tmp/evidence.ts schemas/evidence.ts
+      - run: diff -u /tmp/evidence_models.py investigation/tracezero/evidence_models.py || true
       - run: cmp /tmp/evidence_models.py investigation/tracezero/evidence_models.py
+      - run: diff -u /tmp/evidence.schema.json investigation/tracezero/data/evidence.schema.json || true
       - run: cmp /tmp/evidence.schema.json investigation/tracezero/data/evidence.schema.json
       - run: python corpus/crashes/generate.py
       - run: pytest
