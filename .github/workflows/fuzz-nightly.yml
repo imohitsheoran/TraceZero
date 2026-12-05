@@ -29,6 +29,8 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          for directory in ("artifacts/crashes/reader", "artifacts/crashes/mutf8", "artifacts/crashes/jvm"):
+              Path(directory).mkdir(parents=True, exist_ok=True)
           seeds = {
               "artifacts/reader/bounds": bytes([0x00, 0x01, 0x02, 0x03, 0xff, 0xff]),
               "artifacts/reader/class-header": bytes([0xca, 0xfe, 0xba, 0xbe, 0x00, 0x34]),
