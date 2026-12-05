@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: tracezero-parser-fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   fuzz:
     runs-on: ubuntu-latest
@@ -23,12 +27,20 @@ jobs:
         run: cmake --build build-fuzz --target reader_fuzz mutf8_fuzz --parallel
       - name: Create deterministic synthetic seed corpora
         run: |
-          mkdir -p artifacts/reader artifacts/mutf8 artifacts/crashes/reader artifacts/crashes/mutf8
-          printf '\\x00\\x01\\x02\\x03\\xff\\xff' > artifacts/reader/bounds
-          printf '\\xca\\xfe\\xba\\xbe\\x00\\x34' > artifacts/reader/class-header
-          printf '\\x41\\xc0\\x80\\x42' > artifacts/mutf8/mutf8-null
-          printf '\\xed\\xa0\\xbd\\xed\\xb8\\x80' > artifacts/mutf8/surrogate-pair
-          printf '\\xff\\x80\\xc0\\x81' > artifacts/mutf8/invalid-sequence
+          python3 - <<'PY'
+          from pathlib import Path
+          seeds = {
+              "artifacts/reader/bounds": bytes([0x00, 0x01, 0x02, 0x03, 0xff, 0xff]),
+              "artifacts/reader/class-header": bytes([0xca, 0xfe, 0xba, 0xbe, 0x00, 0x34]),
+              "artifacts/mutf8/mutf8-null": bytes([0x41, 0xc0, 0x80, 0x42]),
+              "artifacts/mutf8/surrogate-pair": bytes([0xed, 0xa0, 0xbd, 0xed, 0xb8, 0x80]),
+              "artifacts/mutf8/invalid-sequence": bytes([0xff, 0x80, 0xc0, 0x81]),
+          }
+          for name, data in seeds.items():
+              path = Path(name)
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_bytes(data)
+          PY
       - name: Fuzz bounded reader (15 minutes)
         run: ./build-fuzz/reader_fuzz -max_total_time=900 -max_len=65536 -rss_limit_mb=1024 -artifact_prefix=artifacts/crashes/reader/crash- artifacts/reader
       - name: Fuzz Modified UTF-8 (15 minutes)
