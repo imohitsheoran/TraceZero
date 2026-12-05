@@ -1,4 +1,4 @@
-from tracezero.report import build_report, build_tzpkg, render_html, verify_tzpkg
+from tracezero.report import build_report, build_tzpkg, render_html, render_markdown, verify_tzpkg
 
 def test_report_separates_verified_findings_from_hypotheses():
     report = build_report({"id": "inv-1", "summary": "Synthetic test"}, [
@@ -45,14 +45,14 @@ def test_package_contains_offline_verifier_and_separate_evidence_files():
     package = build_tzpkg(report)
     with zipfile.ZipFile(BytesIO(package)) as archive:
         names = set(archive.namelist())
-        assert "verify.py" in names
+        assert "verify.py" in names\n        assert "report.md" in names
         assert "evidence/000001.json" in names
         manifest = json.loads(archive.read("manifest.json"))
         assert "package_hash" in manifest
         assert "report.json" in manifest["files"]
     result = verify_tzpkg(package)
     assert result["ok"] is True
-    assert result["files_verified"] == 4
+    assert result["files_verified"] == 5
 
 
 def test_package_verifier_rejects_unmanifested_file():
@@ -82,3 +82,12 @@ def test_report_never_promotes_model_hypothesis_to_verified():
     ])
     assert [x["evidence_id"] for x in report["verified_findings"]] == ["parser-1"]
     assert [x["evidence_id"] for x in report["unverified_findings"]] == ["hyp-1"]
+
+
+def test_markdown_report_escapes_untrusted_claims():
+    report = build_report({"id": "md-1", "summary": "# summary"}, [
+        {"id": "md-e1", "claim": "[click](javascript:alert(1))", "source": "parser", "verified": True}
+    ])
+    markdown = render_markdown(report)
+    assert "\\[click\\]" in markdown
+    assert "\\# summary" in markdown
