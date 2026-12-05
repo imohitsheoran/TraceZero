@@ -219,6 +219,7 @@ int tz_jvm_validate_annotation_attribute(const TzJvmClass *c,const TzJvmAttribut
  } else return 0;
  return !r.err&&r.pos==r.len;
 }
+static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a);
 static int validate_record_attribute(const TzJvmClass *c,const TzJvmAttribute *a) {
  Reader r=rd_init(c->source+a->data_offset,a->length);uint16_t count,i,j;
  count=rd_u16be(&r);
