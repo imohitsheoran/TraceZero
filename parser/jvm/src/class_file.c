@@ -191,21 +191,65 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
  (void)len;
  return 1; /* Unknown attributes are deliberately opaque. */
 }
-static int stack_map_verification_type(Reader *r,const TzJvmClass *cf,const TzJvmCodeView *code) {
+static int build_instruction_boundary_map(const TzJvmCodeView *code,uint8_t *map) {
+ size_t pc=0u;
+ memset(map,0,(size_t)code->code_length+1u);
+ while(pc<code->code_length) {
+  size_t start=pc,next;uint8_t op=code->code[pc++];
+  map[start]=1u;
+  if(op==0xaau||op==0xabu) {
+   size_t pad=(4u-(pc&3u))&3u,q;
+   if(pad>code->code_length-pc)return 0;
+   q=pc+pad;
+   if(q>code->code_length||code->code_length-q<(op==0xaau?12u:8u))return 0;
+   if(op==0xaau) {
+    int32_t low=(int32_t)((uint32_t)code->code[q+4u]<<24|(uint32_t)code->code[q+5u]<<16|(uint32_t)code->code[q+6u]<<8|code->code[q+7u]);
+    int32_t high=(int32_t)((uint32_t)code->code[q+8u]<<24|(uint32_t)code->code[q+9u]<<16|(uint32_t)code->code[q+10u]<<8|code->code[q+11u]);
+    int64_t count=(int64_t)high-(int64_t)low+1;
+    if(count<0||count>(int64_t)((code->code_length-q-12u)/4u))return 0;
+    next=q+12u+(size_t)count*4u;
+   } else {
+    int32_t pairs=(int32_t)((uint32_t)code->code[q+4u]<<24|(uint32_t)code->code[q+5u]<<16|(uint32_t)code->code[q+6u]<<8|code->code[q+7u]);
+    if(pairs<0||(uint64_t)pairs>(code->code_length-q-8u)/8u)return 0;
+    next=q+8u+(size_t)pairs*8u;
+   }
+  } else if(op==0xc4u) {
+   if(pc>=code->code_length)return 0;
+   next=pc+((code->code[pc]==0x84u)?5u:3u);
+  } else {
+   size_t len=1u;
+   if(op==0x10u||op==0x12u||(op>=0x15u&&op<=0x19u)||(op>=0x36u&&op<=0x3au)||op==0xa9u||op==0xbcu)len=2u;
+   else if(op==0x11u||op==0x13u||op==0x14u||op==0x84u||(op>=0x99u&&op<=0xa8u)||(op>=0xb2u&&op<=0xb8u)||op==0xbbu||op==0xbdu||op==0xc0u||op==0xc1u||op==0xc6u||op==0xc7u)len=3u;
+   else if(op==0xc5u)len=4u;
+   else if(op==0xb9u||op==0xbau||op==0xc8u||op==0xc9u)len=5u;
+   if(len>code->code_length-start)return 0;
+   next=start+len;
+  }
+  if(next<=start||next>code->code_length)return 0;
+  pc=next;
+ }
+ map[code->code_length]=1u;
+ return 1;
+}
+static int stack_map_verification_type(Reader *r,const TzJvmClass *cf,
+                                       const TzJvmCodeView *code,const uint8_t *boundary) {
  uint8_t tag=rd_u1(r);
  if(tag<=6u)return !r->err;
  if(tag==7u)return cp_index_ok(cf,rd_u16be(r),7u)&&!r->err;
  if(tag==8u) {
   uint16_t offset=rd_u16be(r);
-  return !r->err&&offset<code->code_length&&code->code[offset]==0xbbu;
+  return !r->err&&offset<code->code_length&&boundary[offset]&&code->code[offset]==0xbbu;
  }
  return 0;
 }
 int tz_jvm_validate_stack_map_table(const TzJvmClass *cf,const TzJvmAttribute *a,
                                     const TzJvmCodeView *code) {
- Reader r;uint16_t count,i;int64_t previous=-1;
- if(!cf||!a||!code||a->data_offset>cf->source_length||
+ Reader r;uint16_t count,i;int64_t previous=-1;uint8_t *boundary;
+ if(!cf||!a||!code||!code->code||a->data_offset>cf->source_length||
     a->length>cf->source_length-a->data_offset)return 0;
+ boundary=(uint8_t*)calloc((size_t)code->code_length+1u,1u);
+ if(!boundary)return 0;
+ if(!build_instruction_boundary_map(code,boundary)){free(boundary);return 0;}
  r=rd_init(cf->source+a->data_offset,a->length);
  count=rd_u16be(&r);
  for(i=0;i<count;i++) {
@@ -213,25 +257,25 @@ int tz_jvm_validate_stack_map_table(const TzJvmClass *cf,const TzJvmAttribute *a
   if(frame<=63u)delta=frame;
   else if(frame<=127u) {
    delta=(uint16_t)(frame-64u);
-   if(!stack_map_verification_type(&r,cf,code))return 0;
+   if(!stack_map_verification_type(&r,cf,code,boundary)){free(boundary);return 0;}
   } else if(frame==247u) {
    delta=rd_u16be(&r);
-   if(!stack_map_verification_type(&r,cf,code))return 0;
+   if(!stack_map_verification_type(&r,cf,code,boundary)){free(boundary);return 0;}
   } else if(frame>=248u&&frame<=251u)delta=rd_u16be(&r);
   else if(frame>=252u&&frame<=254u) {
    delta=rd_u16be(&r);locals=(uint16_t)(frame-251u);
-   for(j=0;j<locals;j++)if(!stack_map_verification_type(&r,cf,code))return 0;
+   for(j=0;j<locals;j++)if(!stack_map_verification_type(&r,cf,code,boundary)){free(boundary);return 0;}
   } else if(frame==255u) {
    delta=rd_u16be(&r);locals=rd_u16be(&r);
-   for(j=0;j<locals;j++)if(!stack_map_verification_type(&r,cf,code))return 0;
+   for(j=0;j<locals;j++)if(!stack_map_verification_type(&r,cf,code,boundary)){free(boundary);return 0;}
    stack=rd_u16be(&r);
-   for(j=0;j<stack;j++)if(!stack_map_verification_type(&r,cf,code))return 0;
-  } else return 0;
-  if(r.err)return 0;
+   for(j=0;j<stack;j++)if(!stack_map_verification_type(&r,cf,code,boundary)){free(boundary);return 0;}
+  } else {free(boundary);return 0;}
+  if(r.err){free(boundary);return 0;}
   previous+=((int64_t)delta+1);
-  if(previous<0||(uint64_t)previous>=code->code_length)return 0;
+  if(previous<0||(uint64_t)previous>=code->code_length||!boundary[(size_t)previous]){free(boundary);return 0;}
  }
- return !r.err&&r.pos==r.len;
+ {int valid=!r.err&&r.pos==r.len;free(boundary);return valid;}
 }
 static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m) {
  uint16_t i;
