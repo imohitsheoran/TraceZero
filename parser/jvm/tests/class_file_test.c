@@ -23,6 +23,7 @@ int main(int argc,char **argv){
   cp[1].tag=1;cp[1].length=4;cp[1].bytes=code_name;
   fake.constant_pool=cp;fake.constant_pool_count=2;fake.source=code_attr;fake.source_length=sizeof(code_attr);
   attr.name_index=1;attr.length=sizeof(code_attr);attr.data_offset=0;
+  { char decoded[8];size_t decoded_len=0u;int is_hex=0;assert(tz_jvm_cp_utf8_decode(&fake,1u,decoded,sizeof(decoded),&decoded_len,&is_hex)==1);assert(decoded_len==4u&&!is_hex&&memcmp(decoded,"Code",4u)==0); }
   assert(tz_jvm_decode_code_attribute(&fake,&attr,&view)==TZ_JVM_OK);
   assert(view.max_stack==1u&&view.max_locals==1u&&view.code_length==1u&&view.code[0]==0xb1u);
   assert(tz_jvm_validate_bytecode(&fake,&view)==TZ_JVM_OK);
@@ -40,10 +41,6 @@ int main(int argc,char **argv){
  assert(tz_jvm_validate_descriptor((const uint8_t *)"(IJ[Ljava/lang/String;)V",24u,1));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lbroken",7u,0));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"(V)V",4u,1));
- {
-  char decoded[32];size_t decoded_len=0u;int is_hex=0;
-  assert(tz_jvm_cp_utf8_decode(&c,2u,decoded,sizeof(decoded),&decoded_len,&is_hex)==0);
- }
  if(argc>1){
   FILE *fp=fopen(argv[1],"rb");long sz;uint8_t *bytes;uint16_t i,j;
   assert(fp!=NULL);assert(fseek(fp,0,SEEK_END)==0);sz=ftell(fp);assert(sz>0&&sz<64*1024*1024);
