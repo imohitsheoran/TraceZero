@@ -30,7 +30,7 @@ export interface InvestigationRecord {
   module_versions: Record<string, unknown>;
   status: "created" | "running" | "completed" | "failed";
   started_at: string;
-  ended_at: string | null;
+  ended_at?: string | null;
   limitations: Array<string>;
 }
 
