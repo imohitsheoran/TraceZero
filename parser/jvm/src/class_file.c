@@ -56,7 +56,7 @@ static int validate_cp(const TzJvmClass *c) {
  }
  return 1;
 }
-TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out) {
+static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClass *out) {
  Reader r;uint32_t magic;uint16_t i;
  if(!out||(!data&&length))return TZ_JVM_E_ARGUMENT;
  memset(out,0,sizeof(*out));r=rd_init(data,length);
@@ -95,6 +95,16 @@ TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out
  if(!parse_attributes(&r,out,out->attributes_count,&out->attributes))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  if(r.err||r.pos!=r.len)return fail(out,TZ_JVM_E_BOUNDS,&r);
  out->bytes_consumed=r.pos;out->status=TZ_JVM_OK;return TZ_JVM_OK;
+}
+TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out) {
+ TzJvmStatus status;size_t offset;
+ if(!out)return TZ_JVM_E_ARGUMENT;
+ status=parse_class_inner(data,length,out);
+ if(status==TZ_JVM_OK)return status;
+ offset=out->error_offset;
+ tz_jvm_class_free(out);
+ out->status=status;out->error_offset=offset;
+ return status;
 }
 void tz_jvm_class_free(TzJvmClass *c) {
  uint16_t i;if(!c)return;
