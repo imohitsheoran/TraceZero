@@ -14,10 +14,11 @@ py -3.12 -m venv .venv
 cmake -S parser/core -B build -DTZ_ENABLE_SANITIZERS=OFF
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
+corepack enable
 corepack prepare pnpm@9.15.0 --activate
 Push-Location frontend
-corepack pnpm install --no-frozen-lockfile
-corepack pnpm build
-corepack pnpm lint
+pnpm install --no-frozen-lockfile
+pnpm build
+pnpm lint
 Pop-Location
 Write-Host "TraceZero local verification completed."
