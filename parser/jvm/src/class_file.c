@@ -182,7 +182,7 @@ TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribu
  }
  r=rd_init(cf->source+a->data_offset,a->length);
  out->max_stack=rd_u16be(&r);out->max_locals=rd_u16be(&r);n=rd_u32be(&r);
- if(n>65535u||n>r.len-r.pos)return TZ_JVM_E_STRUCTURE;
+ if(n==0u||n>65535u||n>r.len-r.pos)return TZ_JVM_E_STRUCTURE;
  out->code_length=n;out->code=rd_bytes(&r,n);
  out->exception_count=rd_u16be(&r);out->exception_table_offset=a->data_offset+r.pos;
  for(i=0;i<out->exception_count;i++){
