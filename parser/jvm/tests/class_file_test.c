@@ -52,18 +52,24 @@ int main(int argc,char **argv){
    }
   }
   {
-   static const uint8_t sm_name[]="StackMapTable";
-   uint8_t stackmap_good[]={0,1,0,0};
-   uint8_t stackmap_bad_reserved[]={0,1,0x80};
-   uint8_t stackmap_bad_offset[]={0,1,64,0,1};
-   uint8_t stackmap_object[]={0,1,64,7,0,1};
+   uint8_t good[]={0,1,0};
+   uint8_t reserved[]={0,1,128};
+   uint8_t bad_offset[]={0,1,64,0,1};
+   uint8_t object_frame[]={0,1,64,7,0,1};
    TzJvmCpEntry sm_cp[2];TzJvmClass sm_cf;TzJvmAttribute sm_attr;
    TzJvmCodeView sm_code=view;
    memset(sm_cp,0,sizeof(sm_cp));memset(&sm_cf,0,sizeof(sm_cf));memset(&sm_attr,0,sizeof(sm_attr));
-   sm_cp[1].tag=1;sm_cp[1].bytes=sm_name;sm_cp[1].length=13;
+   sm_cp[1].tag=7;
    sm_cf.constant_pool=sm_cp;sm_cf.constant_pool_count=2;
-   sm_cf.source=stackmap_good;sm_cf.source_length=sizeof(stackmap_good);
-   sm_attr.name_index=1;sm_attr.data_offset=0;sm_attr.length=sizeof(stackmap_good);
+   sm_cf.source=good;sm_cf.source_length=sizeof(good);
+   sm_attr.data_offset=0;sm_attr.length=sizeof(good);
+   assert(tz_jvm_validate_stack_map_table(&sm_cf,&sm_attr,&sm_code)==1);
+   sm_cf.source=reserved;sm_cf.source_length=sizeof(reserved);sm_attr.length=sizeof(reserved);
+   assert(tz_jvm_validate_stack_map_table(&sm_cf,&sm_attr,&sm_code)==0);
+   sm_cf.source=bad_offset;sm_cf.source_length=sizeof(bad_offset);sm_attr.length=sizeof(bad_offset);
+   assert(tz_jvm_validate_stack_map_table(&sm_cf,&sm_attr,&sm_code)==0);
+   sm_cf.source=object_frame;sm_cf.source_length=sizeof(object_frame);sm_attr.length=sizeof(object_frame);
+   assert(tz_jvm_validate_stack_map_table(&sm_cf,&sm_attr,&sm_code)==1);
   }
   attr.length--;
   assert(tz_jvm_decode_code_attribute(&fake,&attr,&view)==TZ_JVM_E_STRUCTURE);
