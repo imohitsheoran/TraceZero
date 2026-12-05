@@ -193,8 +193,10 @@ static int annotation_target(Reader *r,uint8_t target) {
  return !r->err;
 }
 int tz_jvm_validate_annotation_attribute(const TzJvmClass *c,const TzJvmAttribute *a) {
- Reader r=rd_init(c->source+a->data_offset,a->length);
- uint16_t n,i;uint8_t count;
+ Reader r;uint16_t n,i;uint8_t count;
+ if(!c||!a||!c->source||!cp_index_ok(c,a->name_index,1u)||
+    a->data_offset>c->source_length||a->length>c->source_length-a->data_offset)return 0;
+ r=rd_init(c->source+a->data_offset,a->length);
  if(cp_utf8_equals(c,a->name_index,"RuntimeVisibleAnnotations")||
     cp_utf8_equals(c,a->name_index,"RuntimeInvisibleAnnotations")) {
   n=rd_u16be(&r);for(i=0;i<n;i++)if(!annotation_body(&r,c,0u))return 0;
