@@ -40,62 +40,34 @@ static int validate_cp(const TzJvmClass *c) {
  for(i=1;i<c->constant_pool_count;i++){
   const TzJvmCpEntry *e=&c->constant_pool[i];
   switch(e->tag){
-  case 0: break;
+  case 0:
+   break;
   case 7: case 8: case 16: case 19: case 20:
-   if(!cp_index_ok(c,e->a,1u))return 0;break;
+   if(!cp_index_ok(c,e->a,1u)) return 0;
+   break;
   case 9: case 10: case 11:
-   if(!cp_index_ok(c,e->a,7u)||!cp_index_ok(c,e->b,12u))return 0;break;
+   if(!cp_index_ok(c,e->a,7u)||!cp_index_ok(c,e->b,12u)) return 0;
+   break;
   case 12:
-   if(!cp_index_ok(c,e->a,1u)||!cp_index_ok(c,e->b,1u))return 0;break;
+   if(!cp_index_ok(c,e->a,1u)||!cp_index_ok(c,e->b,1u)) return 0;
+   break;
   case 15:
-   if(e->a<1u||e->a>9u||!cp_index_ok(c,e->b,0u))return 0;break;
+   if(e->a<1u||e->a>9u||!cp_index_ok(c,e->b,0u)) return 0;
+   if((e->a<=4u && c->constant_pool[e->b].tag!=9u) ||
+      ((e->a==5u||e->a==8u) && c->constant_pool[e->b].tag!=10u) ||
+      ((e->a==6u||e->a==7u) && c->constant_pool[e->b].tag!=10u && c->constant_pool[e->b].tag!=11u) ||
+      (e->a==9u && c->constant_pool[e->b].tag!=11u)) return 0;
+   break;
   case 17: case 18:
-   if(!cp_index_ok(c,e->b,12u))return 0;break;
-  default: break;
+   if(!cp_index_ok(c,e->b,12u)) return 0;
+   break;
+  default:
+   break;
   }
  }
  return 1;
 }
-static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClass *out) {
- Reader r;uint32_t magic;uint16_t i;
- if(!out||(!data&&length))return TZ_JVM_E_ARGUMENT;
- memset(out,0,sizeof(*out));r=rd_init(data,length);
- magic=rd_u32be(&r);if(r.err)return fail(out,TZ_JVM_E_BOUNDS,&r);
- if(magic!=0xcafebabeu)return fail(out,TZ_JVM_E_MAGIC,&r);
- out->minor_version=rd_u16be(&r);out->major_version=rd_u16be(&r);
- if(out->major_version<45u||out->major_version>100u)return fail(out,TZ_JVM_E_VERSION,&r);
- out->constant_pool_count=rd_u16be(&r);
- if(out->constant_pool_count==0u)return fail(out,TZ_JVM_E_STRUCTURE,&r);
- out->constant_pool=(TzJvmCpEntry*)calloc(out->constant_pool_count,sizeof(*out->constant_pool));
- if(!out->constant_pool)return fail(out,TZ_JVM_E_LIMIT,&r);
- for(i=1;i<out->constant_pool_count;i++){
-  TzJvmCpEntry *e=&out->constant_pool[i];e->tag=rd_u1(&r);
-  switch(e->tag){
-  case 1:e->length=rd_u16be(&r);e->bytes=rd_bytes(&r,e->length);break;
-  case 3:case 4:e->u4=rd_u32be(&r);break;
-  case 5:case 6:e->u8=rd_u64be(&r);if(i+1u>=out->constant_pool_count)return fail(out,TZ_JVM_E_STRUCTURE,&r);i++;break;
-  case 7:case 8:case 16:case 19:case 20:e->a=rd_u16be(&r);break;
-  case 9:case 10:case 11:case 12:case 17:case 18:e->a=rd_u16be(&r);e->b=rd_u16be(&r);break;
-  case 15:e->a=rd_u1(&r);e->b=rd_u16be(&r);break;
-  default:return fail(out,TZ_JVM_E_CONSTANT_TAG,&r);
-  }
-  if(r.err)return fail(out,TZ_JVM_E_BOUNDS,&r);
- }
- if(!validate_cp(out))return fail(out,TZ_JVM_E_CONSTANT_REF,&r);
- out->access_flags=rd_u16be(&r);out->this_class=rd_u16be(&r);out->super_class=rd_u16be(&r);
- if(!cp_index_ok(out,out->this_class,7u)||(out->super_class&&!cp_index_ok(out,out->super_class,7u)))return fail(out,TZ_JVM_E_STRUCTURE,&r);
- out->interface_count=rd_u16be(&r);
- if(out->interface_count){out->interfaces=(uint16_t*)calloc(out->interface_count,sizeof(uint16_t));if(!out->interfaces)return fail(out,TZ_JVM_E_LIMIT,&r);}
- for(i=0;i<out->interface_count;i++){out->interfaces[i]=rd_u16be(&r);if(!cp_index_ok(out,out->interfaces[i],7u))return fail(out,TZ_JVM_E_STRUCTURE,&r);}
- out->fields_count=rd_u16be(&r);
- if(!parse_members(&r,out,out->fields_count,&out->fields))return fail(out,TZ_JVM_E_STRUCTURE,&r);
- out->methods_count=rd_u16be(&r);
- if(!parse_members(&r,out,out->methods_count,&out->methods))return fail(out,TZ_JVM_E_STRUCTURE,&r);
- out->attributes_count=rd_u16be(&r);
- if(!parse_attributes(&r,out,out->attributes_count,&out->attributes))return fail(out,TZ_JVM_E_STRUCTURE,&r);
- if(r.err||r.pos!=r.len)return fail(out,TZ_JVM_E_BOUNDS,&r);
- out->bytes_consumed=r.pos;out->status=TZ_JVM_OK;return TZ_JVM_OK;
-}
+
 TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out) {
  TzJvmStatus status;size_t offset;
  if(!out)return TZ_JVM_E_ARGUMENT;
