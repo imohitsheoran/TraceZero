@@ -125,6 +125,8 @@ jobs:
     steps:
       - name: Download source snapshot
         run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" | tar -xz --strip-components=1
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21'}
       - name: Configure JVM parser
         run: cmake -S parser/jvm -B build-jvm -DTZ_ENABLE_SANITIZERS=ON
       - name: Build JVM parser
@@ -133,3 +135,7 @@ jobs:
         run: javac -g -parameters -d build-jvm corpus/hello/Hello.java
       - name: Test JVM parser
         run: ctest --test-dir build-jvm --output-on-failure
+      - name: Differential check against javap
+        run: python3 scripts/jvm-javap-differential.py build-jvm/class_file_inspect build-jvm/Hello.class
+      - name: Verify 10,000 JDK class files
+        run: bash scripts/jvm-corpus-verify.sh build-jvm/class_file_corpus "$JAVA_HOME"
