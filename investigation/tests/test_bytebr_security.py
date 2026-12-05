@@ -25,7 +25,10 @@ def test_bytebr_restore_rejects_payload_larger_than_declared_size(tmp_path):
     integrity = dict(body["integrity"])
     integrity["content_hash"] = ""
     body["integrity"] = integrity
-    body["integrity"]["content_hash"] = hashlib.sha256(canonical(body)).hexdigest()
+    hashable = {key: value for key, value in body.items() if key != "volatile"}
+    hashable["integrity"] = dict(body["integrity"])
+    hashable["integrity"]["content_hash"] = ""
+    body["integrity"]["content_hash"] = hashlib.sha256(canonical(hashable)).hexdigest()
     encoded = canonical(body)
     blob = zlib.compress(original, 9)
     blob_offset = len(MAGIC) + len(encoded) + len(MARK)
