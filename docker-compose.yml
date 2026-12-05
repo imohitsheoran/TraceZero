@@ -1,0 +1,21 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      TRACEZERO_DATABASE_URL: postgresql://tracezero:tracezero@db:5432/tracezero
+      TRACEZERO_REDIS_URL: redis://redis:6379/0
+    ports: ["8000:8000"]
+    depends_on: [db, redis]
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tracezero
+      POSTGRES_PASSWORD: tracezero
+      POSTGRES_DB: tracezero
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+  redis:
+    image: redis:7-alpine
+volumes:
+  pgdata:
