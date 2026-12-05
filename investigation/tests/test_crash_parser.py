@@ -59,3 +59,28 @@ def test_thread_dump_extracts_thread_metadata_locks_and_deadlock():
     assert main["locks"][1]["kind"] == "locked"
     assert main["parsed_frames"][0]["line"] == 10
     assert worker["state"] == "RUNNABLE"
+
+
+def test_hs_err_extracts_signal_process_and_java_native_frames():
+    from tracezero.crash import parse_hs_err
+
+    text = (
+        "# SIGSEGV (0xb) at pc=0x1234, pid=123, tid=456\n"
+        "# JRE version: OpenJDK 21\n"
+        "# Java VM: OpenJDK 64-Bit Server VM\n"
+        "# Problematic frame:\n"
+        "# C [libjvm.so+0x1]\n"
+        'Current thread (0xabc): JavaThread "main" [_thread_in_Java, id=456]\n'
+        "Native frames:\n"
+        "C [libjvm.so+0x1]\n"
+        "\n"
+        "Java frames:\n"
+        "j app.Main.run()V+0\n"
+        "\n"
+    )
+    parsed = parse_hs_err(text)
+    assert parsed["signal"] == {"name": "SIGSEGV", "code": "0xb"}
+    assert parsed["pid"] == 123 and parsed["tid"] == "456"
+    assert parsed["thread"]["current_name"] == "main"
+    assert parsed["native_frames"] == ["C [libjvm.so+0x1]"]
+    assert parsed["java_frames"] == ["j app.Main.run()V+0"]
