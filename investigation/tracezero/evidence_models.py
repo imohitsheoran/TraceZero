@@ -1,4 +1,5 @@
 # Generated from schemas/evidence.schema.json; do not edit.
+from __future__ import annotations
 from typing import Literal, NotRequired, TypedDict
 
 class EvidenceRecord(TypedDict):
