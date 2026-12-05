@@ -113,6 +113,82 @@ static int validate_cp(const TzJvmClass *c) {
  return 1;
 }
 
+
+static int cp_utf8_equals(const TzJvmClass *c,uint16_t ix,const char *s) {
+ size_t n=strlen(s);
+ return cp_index_ok(c,ix,1u)&&c->constant_pool[ix].length==n&&
+        memcmp(c->constant_pool[ix].bytes,s,n)==0;
+}
+static int attr_payload_u2_index(const TzJvmClass *c,const TzJvmAttribute *a,uint8_t tag) {
+ Reader r=rd_init(c->source+a->data_offset,a->length);
+ uint16_t ix=rd_u16be(&r);
+ return !r.err&&r.pos==r.len&&cp_index_ok(c,ix,tag);
+}
+static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a) {
+ Reader r;uint16_t n,i,x,y,z;uint32_t len;
+ if(!cp_index_ok(c,a->name_index,1u)||a->data_offset>c->source_length||
+    a->length>c->source_length-a->data_offset)return 0;
+ if(cp_utf8_equals(c,a->name_index,"ConstantValue")||
+    cp_utf8_equals(c,a->name_index,"Signature")||
+    cp_utf8_equals(c,a->name_index,"SourceFile")||
+    cp_utf8_equals(c,a->name_index,"NestHost")||
+    cp_utf8_equals(c,a->name_index,"ModuleMainClass"))
+  return attr_payload_u2_index(c,a,cp_utf8_equals(c,a->name_index,"ConstantValue")?0u:7u);
+ r=rd_init(c->source+a->data_offset,a->length);
+ if(cp_utf8_equals(c,a->name_index,"Exceptions")||
+    cp_utf8_equals(c,a->name_index,"NestMembers")||
+    cp_utf8_equals(c,a->name_index,"PermittedSubclasses")) {
+  n=rd_u16be(&r);
+  for(i=0;i<n;i++){x=rd_u16be(&r);if(!cp_index_ok(c,x,7u))return 0;}
+  return !r.err&&r.pos==r.len;
+ }
+ if(cp_utf8_equals(c,a->name_index,"InnerClasses")) {
+  n=rd_u16be(&r);
+  for(i=0;i<n;i++){x=rd_u16be(&r);y=rd_u16be(&r);z=rd_u16be(&r);(void)rd_u16be(&r);
+   if(!cp_index_ok(c,x,7u)||(y&&!cp_index_ok(c,y,7u))||(z&&!cp_index_ok(c,z,1u)))return 0;}
+  return !r.err&&r.pos==r.len;
+ }
+ if(cp_utf8_equals(c,a->name_index,"EnclosingMethod")) {
+  x=rd_u16be(&r);y=rd_u16be(&r);
+  return !r.err&&r.pos==r.len&&cp_index_ok(c,x,7u)&&(y==0u||cp_index_ok(c,y,12u));
+ }
+ if(cp_utf8_equals(c,a->name_index,"BootstrapMethods")) {
+  n=rd_u16be(&r);
+  for(i=0;i<n;i++){uint16_t j,count=rd_u16be(&r);x=rd_u16be(&r);
+   if(!cp_index_ok(c,x,15u))return 0;
+   for(j=0;j<count;j++){y=rd_u16be(&r);if(!cp_index_ok(c,y,0u))return 0;}
+  }
+  return !r.err&&r.pos==r.len;
+ }
+ if(cp_utf8_equals(c,a->name_index,"LineNumberTable")) {
+  n=rd_u16be(&r);
+  for(i=0;i<n;i++){(void)rd_u16be(&r);(void)rd_u16be(&r);}
+  return !r.err&&r.pos==r.len;
+ }
+ if(cp_utf8_equals(c,a->name_index,"LocalVariableTable")||
+    cp_utf8_equals(c,a->name_index,"LocalVariableTypeTable")) {
+  n=rd_u16be(&r);
+  for(i=0;i<n;i++){(void)rd_u16be(&r);(void)rd_u16be(&r);x=rd_u16be(&r);y=rd_u16be(&r);z=rd_u16be(&r);if(!cp_index_ok(c,x,1u)||!cp_index_ok(c,y,1u)||!cp_index_ok(c,z,1u))return 0;}
+  return !r.err&&r.pos==r.len;
+ }
+ if(cp_utf8_equals(c,a->name_index,"Synthetic")||cp_utf8_equals(c,a->name_index,"Deprecated")||
+    cp_utf8_equals(c,a->name_index,"SourceDebugExtension"))
+  return cp_utf8_equals(c,a->name_index,"SourceDebugExtension")?1:a->length==0u;
+ if(cp_utf8_equals(c,a->name_index,"MethodParameters")) {
+  uint8_t count=rd_u1(&r);
+  for(i=0;i<count;i++){x=rd_u16be(&r);(void)rd_u16be(&r);if(x&&!cp_index_ok(c,x,1u))return 0;}
+  return !r.err&&r.pos==r.len;
+ }
+ (void)len;
+ return 1; /* Unknown attributes are deliberately opaque. */
+}
+static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m) {
+ uint16_t i;
+ for(i=0;i<m->attribute_count;i++)
+  if(!validate_fixed_attribute(c,&m->attributes[i]))return 0;
+ return 1;
+}
+
 static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClass *out) {
  Reader r;uint32_t magic;uint16_t i;
  if(!out||(!data&&length))return TZ_JVM_E_ARGUMENT;
@@ -150,8 +226,10 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
  for(i=0;i<out->interface_count;i++){out->interfaces[i]=rd_u16be(&r);if(!cp_index_ok(out,out->interfaces[i],7u))return fail(out,TZ_JVM_E_STRUCTURE,&r);}
  out->fields_count=rd_u16be(&r);
  if(!parse_members(&r,out,out->fields_count,&out->fields,0))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ for(i=0;i<out->fields_count;i++)if(!validate_member_attributes(out,&out->fields[i]))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  out->methods_count=rd_u16be(&r);
  if(!parse_members(&r,out,out->methods_count,&out->methods,1))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ for(i=0;i<out->methods_count;i++)if(!validate_member_attributes(out,&out->methods[i]))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  /* Validate every Code attribute before accepting the class structure. */
  for(i=0;i<out->methods_count;i++) {
   uint16_t j, code_count=0u;
@@ -172,6 +250,7 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
  }
  out->attributes_count=rd_u16be(&r);
  if(!parse_attributes(&r,out,out->attributes_count,&out->attributes))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ for(i=0;i<out->attributes_count;i++)if(!validate_fixed_attribute(out,&out->attributes[i]))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  if(r.err||r.pos!=r.len)return fail(out,TZ_JVM_E_BOUNDS,&r);
  out->bytes_consumed=r.pos;out->status=TZ_JVM_OK;return TZ_JVM_OK;
 }
