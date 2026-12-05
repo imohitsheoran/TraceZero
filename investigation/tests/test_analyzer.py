@@ -40,3 +40,18 @@ def test_analyzer_reports_repeated_stackoverflow_frames_as_a_signal_not_proof():
     assert candidate["confidence"] == "low"
     assert candidate["verified"] is False
     assert any("not a proven call cycle" in item for item in candidate["limitations"])
+
+def test_analyzer_covers_class_loading_native_and_verification_failures():
+    crash = {"exceptions": [
+        {"type": "java.lang.NoClassDefFoundError", "frames": []},
+        {"type": "java.lang.UnsatisfiedLinkError", "frames": []},
+        {"type": "java.lang.VerifyError", "frames": []},
+        {"type": "java.lang.ExceptionInInitializerError", "frames": []},
+    ]}
+    candidates = analyze(crash, [])
+    assert len(candidates) == 4
+    assert all(item["confidence"] == "low" and item["verified"] is False for item in candidates)
+    assert "class-loader" in candidates[0]["claim"]
+    assert "Native library" in candidates[1]["claim"]
+    assert "bytecode verification" in candidates[2]["claim"]
+    assert "initialization" in candidates[3]["claim"]
