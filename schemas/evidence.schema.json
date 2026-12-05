@@ -1,0 +1,26 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://tracezero.dev/schemas/evidence-1.0.0.json",
+  "title":"TraceZero Evidence Record",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","id","investigation_id","kind","claim","source","module","provenance","confidence","confidence_reason","supports","contradicts","limitations","created_at"],
+  "properties":{
+    "schema_version":{"type":"string","pattern":"^1\\.[0-9]+\\.[0-9]+$"},
+    "id":{"type":"string","minLength":1},
+    "investigation_id":{"type":"string","minLength":1},
+    "kind":{"enum":["location","instruction","exception_cause","dependency","observation","root_cause_candidate","reproduction"]},
+    "claim":{"type":"string","minLength":1},
+    "source":{"enum":["parser","analyzer","experiment","model_hypothesis"]},
+    "module":{"type":"object","required":["name","version"],"additionalProperties":false,"properties":{"name":{"type":"string"},"version":{"type":"string"}}},
+    "provenance":{"type":"object","required":["artifact_sha256"],"additionalProperties":false,"properties":{"artifact_sha256":{"type":"string","pattern":"^[a-fA-F0-9]{64}$"},"byteBr_ref":{"type":"string"},"offset":{"type":"string","pattern":"^(0x[0-9a-fA-F]+|[0-9]+)$"},"length":{"type":"integer","minimum":0},"input_refs":{"type":"array","items":{"type":"string"}}}},
+    "confidence":{"enum":["high","medium","low"]},
+    "confidence_reason":{"type":"string","minLength":1},
+    "supports":{"type":"array","items":{"type":"string"}},
+    "contradicts":{"type":"array","items":{"type":"string"}},
+    "limitations":{"type":"array","items":{"type":"string"}},
+    "created_at":{"type":"string","format":"date-time"},
+    "verified":{"type":"boolean"},
+    "superseded_by":{"type":"string"}
+  }
+}
