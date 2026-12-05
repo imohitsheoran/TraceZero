@@ -18,7 +18,8 @@ int main(void) {
     assert(diag.items[0].offset == 0x20u);
     assert(diag.items[0].severity == TZ_DIAG_WARNING);
     assert(tz_diag_code_name(TZ_E_BOUNDS)[0] == 'T');
-    assert(!tz_diag_add(&diag, TZ_DIAG_WARNING, TZ_W_RECOVERED, 0, 0u, "third"));
+    assert(tz_diag_add(&diag, TZ_DIAG_WARNING, TZ_W_RECOVERED, 0, 0u, "third"));
+    assert(!tz_diag_add(&diag, TZ_DIAG_WARNING, TZ_W_RECOVERED, 0, 0u, "fourth"));
     assert(diag.err);
     tz_diag_free(&diag);
     assert(diag.len == 0u && !diag.err);
