@@ -45,7 +45,8 @@ def test_package_contains_offline_verifier_and_separate_evidence_files():
     package = build_tzpkg(report)
     with zipfile.ZipFile(BytesIO(package)) as archive:
         names = set(archive.namelist())
-        assert "verify.py" in names\n        assert "report.md" in names
+        assert "verify.py" in names
+        assert "report.md" in names
         assert "evidence/000001.json" in names
         manifest = json.loads(archive.read("manifest.json"))
         assert "package_hash" in manifest
