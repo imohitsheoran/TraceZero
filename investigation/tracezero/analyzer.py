@@ -27,6 +27,30 @@ RULES = {
         "exceptions": {"OutOfMemoryError"},
         "description": "Crash indicates memory exhaustion; allocation-site attribution is not established.",
     },
+    "TZ-CLASS-001": {
+        "exceptions": {"NoClassDefFoundError", "ClassNotFoundException"},
+        "description": "Class resolution failed; runtime classpath or class-loader state may be incomplete.",
+    },
+    "TZ-NATIVE-001": {
+        "exceptions": {"UnsatisfiedLinkError"},
+        "description": "Native library or symbol resolution failed; ABI and library compatibility require inspection.",
+    },
+    "TZ-MONITOR-001": {
+        "exceptions": {"IllegalMonitorStateException"},
+        "description": "A monitor operation may have occurred without the required ownership state.",
+    },
+    "TZ-VERIFY-001": {
+        "exceptions": {"VerifyError"},
+        "description": "JVM bytecode verification rejected a class; class-version and bytecode consistency need inspection.",
+    },
+    "TZ-INIT-001": {
+        "exceptions": {"ExceptionInInitializerError"},
+        "description": "Class initialization failed; inspect the linked underlying exception for the triggering operation.",
+    },
+    "TZ-LINKAGE-001": {
+        "exceptions": {"LinkageError"},
+        "description": "Runtime linkage failed; binary compatibility, duplicate classes, or loader constraints may be involved.",
+    },
 }
 
 
