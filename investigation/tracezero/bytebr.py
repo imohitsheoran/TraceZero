@@ -11,6 +11,8 @@ from pathlib import Path, PurePosixPath
 from .jvm import parse_class
 
 MAGIC=b"BYTEBR/1\n"; MARK=b"\n--BYTEBR-BLOB--\n"; FOOT=b"TZBF"; FOOTER=24
+MAX_METADATA_BYTES=64*1024*1024
+MAX_RESTORED_BYTES=512*1024*1024
 
 def canonical(obj):
     return json.dumps(obj,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
