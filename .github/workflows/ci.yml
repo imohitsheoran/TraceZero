@@ -13,8 +13,12 @@ jobs:
       - run: pip install -e '.[dev]'
       - run: ruff check .
       - run: cp schemas/evidence.ts /tmp/evidence.ts
+      - run: cp investigation/tracezero/evidence_models.py /tmp/evidence_models.py
+      - run: cp investigation/tracezero/data/evidence.schema.json /tmp/evidence.schema.json
       - run: python schemas/generate_types.py
       - run: cmp /tmp/evidence.ts schemas/evidence.ts
+      - run: cmp /tmp/evidence_models.py investigation/tracezero/evidence_models.py
+      - run: cmp /tmp/evidence.schema.json investigation/tracezero/data/evidence.schema.json
       - run: python corpus/crashes/generate.py
       - run: pytest
   c-core:
