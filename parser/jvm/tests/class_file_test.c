@@ -69,6 +69,9 @@ int main(int argc,char **argv){
    uint8_t reserved[]={0,1,128};
    uint8_t bad_offset[]={0,1,64,0,1};
    uint8_t object_frame[]={0,1,64,7,0,1};
+   uint8_t mid_instruction_frame[]={0,1,1};
+   uint8_t new_instruction[]={0xbb,0,1,0xb1};
+   uint8_t uninitialized_operand[]={0,1,8,0,1};
    TzJvmCpEntry sm_cp[2];TzJvmClass sm_cf;TzJvmAttribute sm_attr;
    TzJvmCodeView sm_code=view;
    memset(sm_cp,0,sizeof(sm_cp));memset(&sm_cf,0,sizeof(sm_cf));memset(&sm_attr,0,sizeof(sm_attr));
@@ -77,6 +80,15 @@ int main(int argc,char **argv){
    sm_cf.source=good;sm_cf.source_length=sizeof(good);
    sm_attr.data_offset=0;sm_attr.length=sizeof(good);
    assert(tz_jvm_validate_stack_map_table(&sm_cf,&sm_attr,&sm_code)==1);
+   { static const uint8_t operand_code[]={0x10,0x01,0xb1};
+     sm_code.code=operand_code;sm_code.code_length=sizeof(operand_code);
+     sm_cf.source=mid_instruction_frame;sm_cf.source_length=sizeof(mid_instruction_frame);sm_attr.length=sizeof(mid_instruction_frame);
+     assert(tz_jvm_validate_stack_map_table(&sm_cf,&sm_attr,&sm_code)==0);
+   }
+   sm_code.code=new_instruction;sm_code.code_length=sizeof(new_instruction);
+   sm_cf.source=uninitialized_operand;sm_cf.source_length=sizeof(uninitialized_operand);sm_attr.length=sizeof(uninitialized_operand);
+   assert(tz_jvm_validate_stack_map_table(&sm_cf,&sm_attr,&sm_code)==0);
+   sm_code=view;
    sm_cf.source=reserved;sm_cf.source_length=sizeof(reserved);sm_attr.length=sizeof(reserved);
    assert(tz_jvm_validate_stack_map_table(&sm_cf,&sm_attr,&sm_code)==0);
    sm_cf.source=bad_offset;sm_cf.source_length=sizeof(bad_offset);sm_attr.length=sizeof(bad_offset);
