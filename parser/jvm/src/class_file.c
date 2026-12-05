@@ -123,6 +123,7 @@ static int validate_cp(const TzJvmClass *c) {
 }
 
 
+static int cp_utf8_equals(const TzJvmClass *c,uint16_t ix,const char *s);
 static int cp_member_name_equals(const TzJvmClass *c,uint16_t ref,const char *name) {
  const TzJvmCpEntry *entry,*nt;
  if(!cp_index_ok(c,ref,0u))return 0;
