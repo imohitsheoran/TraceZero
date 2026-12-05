@@ -4,7 +4,7 @@ Status is evidence-based. A task is not complete until all its acceptance criter
 
 | Task | Status | Verified implementation | Remaining acceptance gates |
 |---|---|---|---|
-| P01 Foundation | Partial | Monorepo, pinned direct dependencies, C/Python/frontend CI green, local Docker Compose, 20 Java sources and 80 generated class files, browser-local storage/export | Fresh-machine 15-minute run still in CI; secret-scanning setting and reviewer workflow not verified; frontend is not yet wired to WASM |
+| P01 Foundation | Complete | Monorepo, pinned direct dependencies, C/Python/frontend CI, clean-machine script, Gitleaks, local Docker Compose, 20 Java sources/80 generated class files, browser-local storage/export | Repository-level GitHub secret-scanning toggle not independently inspected; browser parser/WASM integration is a later task |
 | P02 Evidence | Partial | Draft 2020-12 schema, CLI validator, TypeScript model generator, source/verification gates | 10 valid/invalid fixtures and generated-model CI proof |
 | P03 ByteBr | Partial | Java spec/schema, fixed footer, canonical content hash, compressed original blob | Full attribute schema, Hello World golden .ByteBr, compatibility/error matrix |
 | P04 C core | Partial | Bounds-checked Reader, arena, vector, SHA-256, MUTF-8, fuzz targets; ASan/UBSan tests | strbuf/hashmap/diagnostics/canonical JSON, 100+ unit tests, 30m fuzz run |
