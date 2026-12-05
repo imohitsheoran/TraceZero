@@ -10,6 +10,7 @@ import json
 import io
 import stat
 import zipfile
+import zlib
 from pathlib import PurePosixPath
 
 app=FastAPI(title="TraceZero API",version="0.2.0")
@@ -134,7 +135,7 @@ async def verify_bytebr(file:UploadFile=File(...)):
     if len(data)>576*1024*1024:raise HTTPException(413,"ByteBr package too large")
     try:
         body,original=decode_bytebr(data)
-    except (ValueError,KeyError,TypeError,zipfile.BadZipFile) as exc:
+    except (ValueError,KeyError,TypeError,zipfile.BadZipFile,zlib.error) as exc:
         raise HTTPException(422,str(exc)) from exc
     return {
         "ok":True,"content_hash":body["integrity"]["content_hash"],
@@ -147,7 +148,7 @@ async def restore_bytebr(file:UploadFile=File(...)):
     data=await file.read(576*1024*1024+1)
     if len(data)>576*1024*1024:raise HTTPException(413,"ByteBr package too large")
     try:body,original=decode_bytebr(data)
-    except (ValueError,KeyError,TypeError) as exc:raise HTTPException(422,str(exc)) from exc
+    except (ValueError,KeyError,TypeError,zlib.error) as exc:raise HTTPException(422,str(exc)) from exc
     return Response(original,media_type="application/octet-stream",
                     headers={"Content-Disposition":'attachment; filename="restored-artifact.bin"',
                              "X-TraceZero-SHA256":body["original"]["sha256"]})
