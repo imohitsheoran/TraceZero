@@ -107,7 +107,7 @@ int main(int argc,char **argv){
   static const uint8_t parameter_name[]="RuntimeVisibleParameterAnnotations";
   uint8_t good[]={0,1,0,1,0,1,0,2,'I',0,3};
   uint8_t bad_tag[]={0,1,0,1,0,1,0,2,'X',0,3};
-  uint8_t type_good[]={0,1,0x13,0,0,0,1,0,1,0,2,'I',0,3};
+  uint8_t type_good[]={0,1,0x13,0,0,1,0,1,0,2,'I',0,3};
   uint8_t default_good[]={'I',0,3};
   uint8_t parameter_good[]={1,0,1,0,1,0,1,0,2,'I',0,3};
   uint8_t nested_array_good[]={0,1,0,1,0,1,0,2,'[',0,1,'I',0,3};
