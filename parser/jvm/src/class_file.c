@@ -321,9 +321,6 @@ int tz_jvm_cp_utf8_decode(const TzJvmClass *cf,uint16_t index,char *out,
  return tz_mutf8_decode_or_hex(entry->bytes,entry->length,out,capacity,out_length,is_hex);
 }
 
-static int cp_tag_one_of(const TzJvmClass *c,uint16_t i,uint8_t a,uint8_t b) {
- return cp_index_ok(c,i,a)||cp_index_ok(c,i,b);
-}
 static int cp_ldc_valid(const TzJvmClass *c,uint16_t ix,int category_two) {
  const TzJvmCpEntry *e;
  if(!cp_index_ok(c,ix,0u))return 0;
