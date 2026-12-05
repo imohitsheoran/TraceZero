@@ -65,3 +65,14 @@ jobs:
         with: {node-version: '22'}
       - name: Run documented clean-machine verification
         run: time sh scripts/verify.sh
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source snapshot
+        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/main" | tar -xz --strip-components=1
+      - name: Install pinned Gitleaks
+        run: |
+          curl --fail --location "https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz" | tar -xz gitleaks
+      - name: Scan tracked source snapshot for secrets
+        run: ./gitleaks detect --source . --no-git --redact --exit-code 1
