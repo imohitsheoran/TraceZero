@@ -79,8 +79,8 @@ def parse_hs_err(text:str,artifact:bytes|None=None)->dict:
 def parse_thread_dump(text:str,artifact:bytes|None=None)->dict:
     raw=artifact if artifact is not None else text.encode()
     threads=[]; current=None; deadlock_lines=[]; in_deadlock=False
-    header_re=re.compile(r'^"(?P<name>.*)"\\s+#(?P<number>\\d+)\\s+(?P<attrs>.*)$')
-    lock_re=re.compile(r'^\\s*-\\s+(?P<kind>waiting to lock|waiting on|parking to wait for|locked|waiting to re-lock in wait)\\s+<(?P<id>[^>]+)>(?:\\s+\\((?P<owner>[^)]*)\\))?')
+    header_re=re.compile(r'^"(?P<name>.*)"\s+#(?P<number>\d+)\s+(?P<attrs>.*)$')
+    lock_re=re.compile(r'^\s*-\s+(?P<kind>waiting to lock|waiting on|parking to wait for|locked|waiting to re-lock in wait)\s+<(?P<id>[^>]+)>(?:\s+\\((?P<owner>[^)]*)\\))?')
     for line in text.splitlines():
         if "Java-level deadlock" in line or "Found one Java-level deadlock" in line:
             in_deadlock=True
@@ -90,11 +90,11 @@ def parse_thread_dump(text:str,artifact:bytes|None=None)->dict:
         if match:
             attrs=match.group("attrs")
             def attr(name):
-                found=re.search(r"(?:^|\\s)"+re.escape(name)+r"=(\\S+)",attrs)
+                found=re.search(r"(?:^|\s)"+re.escape(name)+r"=(\S+)",attrs)
                 return found.group(1) if found else None
             current={
                 "name":match.group("name"),"number":int(match.group("number")),
-                "daemon":bool(re.search(r"(?:^|\\s)daemon(?:\\s|$)",attrs)),
+                "daemon":bool(re.search(r"(?:^|\s)daemon(?:\s|$)",attrs)),
                 "priority":int(attr("prio")) if (attr("prio") or "").isdigit() else None,
                 "os_priority":int(attr("os_prio")) if (attr("os_prio") or "").isdigit() else None,
                 "tid":attr("tid"),"nid":attr("nid"),"header":line,
@@ -116,7 +116,7 @@ def parse_thread_dump(text:str,artifact:bytes|None=None)->dict:
                 source=parsed.group("source")
                 location=None; line_no=None
                 if source not in ("Native Method","Unknown Source",""):
-                    found=re.match(r"^(.*?)(?::(\\d+))?$",source)
+                    found=re.match(r"^(.*?)(?::(\d+))?$",source)
                     location=found.group(1)
                     line_no=int(found.group(2)) if found.group(2) else None
                 current["parsed_frames"].append({
