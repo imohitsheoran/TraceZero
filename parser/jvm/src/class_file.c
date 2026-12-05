@@ -443,7 +443,13 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
   if(op==0x12u){uint8_t ix=v->code[pc];if(!cp_ldc_valid(cf,ix,0))ok=0;}
   if(op==0x13u||op==0x14u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_ldc_valid(cf,ix,op==0x14u))ok=0;}
   if(op>=0xb2u&&op<=0xb5u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,9u))ok=0;}
-  if(op>=0xb6u&&op<=0xb8u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_tag_one_of(cf,ix,10u,11u))ok=0;}
+  if(op>=0xb6u&&op<=0xb8u){
+   uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);
+   if(op==0xb6u) {
+    if(!cp_index_ok(cf,ix,10u))ok=0;
+   } else if(!cp_index_ok(cf,ix,10u) &&
+             !(cf->major_version>=52u && cp_index_ok(cf,ix,11u))) ok=0;
+  }
   if(op==0xb9u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,11u)||v->code[pc+2]==0u||v->code[pc+3]!=0u)ok=0;}
   if(op==0xbau){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,18u)||v->code[pc+2]!=0u||v->code[pc+3]!=0u)ok=0;}
   if(op==0xbb||op==0xbd||op==0xc0||op==0xc1){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,7u))ok=0;}
