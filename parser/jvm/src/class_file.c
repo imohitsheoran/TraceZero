@@ -201,7 +201,7 @@ static int stack_map_verification_type(Reader *r,const TzJvmClass *cf,const TzJv
  }
  return 0;
 }
-static int validate_stack_map_table(const TzJvmClass *cf,const TzJvmAttribute *a,
+int tz_jvm_validate_stack_map_table(const TzJvmClass *cf,const TzJvmAttribute *a,
                                     const TzJvmCodeView *code) {
  Reader r;uint16_t count,i;int64_t previous=-1;
  if(!cf||!a||!code||a->data_offset>cf->source_length||
@@ -347,7 +347,7 @@ TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribu
   if(!cp_index_ok(cf,nested.name_index,1u)||length>r.len-r.pos||
      !validate_fixed_attribute(cf,&nested))return TZ_JVM_E_STRUCTURE;
   if(cp_utf8_equals(cf,nested.name_index,"StackMapTable")&&
-     !validate_stack_map_table(cf,&nested,out))return TZ_JVM_E_STRUCTURE;
+     !tz_jvm_validate_stack_map_table(cf,&nested,out))return TZ_JVM_E_STRUCTURE;
   (void)rd_bytes(&r,length);
  }
  end=r.pos;
