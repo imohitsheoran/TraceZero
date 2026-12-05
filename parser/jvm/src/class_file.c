@@ -1,0 +1,108 @@
+#include "tz_jvm_class.h"
+#include "tz_reader.h"
+#include <stdlib.h>
+#include <string.h>
+
+static int cp_index_ok(const TzJvmClass *c,uint16_t i,uint8_t tag) {
+ return i>0u && i<c->constant_pool_count && c->constant_pool[i].tag!=0u &&
+        (tag==0u || c->constant_pool[i].tag==tag);
+}
+static TzJvmStatus fail(TzJvmClass *c,TzJvmStatus s,Reader *r) {
+ c->status=s; c->error_offset=r==NULL?0u:r->pos; return s;
+}
+static int parse_attributes(Reader *r,TzJvmClass *c,uint16_t count,TzJvmAttribute **out) {
+ uint16_t i; TzJvmAttribute *a=NULL;
+ if(count){a=(TzJvmAttribute*)calloc(count,sizeof(*a));if(!a)return 0;}
+ for(i=0;i<count;i++){
+  uint32_t n;
+  a[i].name_index=rd_u16be(r); n=rd_u32be(r); a[i].length=n;
+  a[i].data_offset=r->pos;
+  if(!cp_index_ok(c,a[i].name_index,1u) || rd_bytes(r,(size_t)n)==NULL){free(a);return 0;}
+ }
+ *out=a; return !r->err;
+}
+static int parse_members(Reader *r,TzJvmClass *c,uint16_t count,TzJvmMember **out) {
+ uint16_t i; TzJvmMember *m=NULL;
+ if(count>TZ_JVM_MAX_MEMBERS)return 0;
+ if(count){m=(TzJvmMember*)calloc(count,sizeof(*m));if(!m)return 0;}
+ for(i=0;i<count;i++){
+  m[i].access_flags=rd_u16be(r);m[i].name_index=rd_u16be(r);
+  m[i].descriptor_index=rd_u16be(r);m[i].attribute_count=rd_u16be(r);
+  if(!cp_index_ok(c,m[i].name_index,1u)||!cp_index_ok(c,m[i].descriptor_index,1u)||
+     !parse_attributes(r,c,m[i].attribute_count,&m[i].attributes)){
+   uint16_t j;for(j=0;j<=i;j++)free(m[j].attributes);free(m);return 0;
+  }
+ }
+ *out=m;return !r->err;
+}
+static int validate_cp(const TzJvmClass *c) {
+ uint16_t i;
+ for(i=1;i<c->constant_pool_count;i++){
+  const TzJvmCpEntry *e=&c->constant_pool[i];
+  switch(e->tag){
+  case 0: break;
+  case 7: case 8: case 16: case 19: case 20:
+   if(!cp_index_ok(c,e->a,1u))return 0;break;
+  case 9: case 10: case 11:
+   if(!cp_index_ok(c,e->a,7u)||!cp_index_ok(c,e->b,12u))return 0;break;
+  case 12:
+   if(!cp_index_ok(c,e->a,1u)||!cp_index_ok(c,e->b,1u))return 0;break;
+  case 15:
+   if(e->a<1u||e->a>9u||!cp_index_ok(c,e->b,0u))return 0;break;
+  case 17: case 18:
+   if(!cp_index_ok(c,e->b,12u))return 0;break;
+  default: break;
+  }
+ }
+ return 1;
+}
+TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out) {
+ Reader r;uint32_t magic;uint16_t i;
+ if(!out||(!data&&length))return TZ_JVM_E_ARGUMENT;
+ memset(out,0,sizeof(*out));r=rd_init(data,length);
+ magic=rd_u32be(&r);if(r.err)return fail(out,TZ_JVM_E_BOUNDS,&r);
+ if(magic!=0xcafebabeu)return fail(out,TZ_JVM_E_MAGIC,&r);
+ out->minor_version=rd_u16be(&r);out->major_version=rd_u16be(&r);
+ if(out->major_version<45u||out->major_version>100u)return fail(out,TZ_JVM_E_VERSION,&r);
+ out->constant_pool_count=rd_u16be(&r);
+ if(out->constant_pool_count==0u)return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ out->constant_pool=(TzJvmCpEntry*)calloc(out->constant_pool_count,sizeof(*out->constant_pool));
+ if(!out->constant_pool)return fail(out,TZ_JVM_E_LIMIT,&r);
+ for(i=1;i<out->constant_pool_count;i++){
+  TzJvmCpEntry *e=&out->constant_pool[i];e->tag=rd_u1(&r);
+  switch(e->tag){
+  case 1:e->length=rd_u16be(&r);e->bytes=rd_bytes(&r,e->length);break;
+  case 3:case 4:e->u4=rd_u32be(&r);break;
+  case 5:case 6:e->u8=rd_u64be(&r);if(i+1u>=out->constant_pool_count)return fail(out,TZ_JVM_E_STRUCTURE,&r);i++;break;
+  case 7:case 8:case 16:case 19:case 20:e->a=rd_u16be(&r);break;
+  case 9:case 10:case 11:case 12:case 17:case 18:e->a=rd_u16be(&r);e->b=rd_u16be(&r);break;
+  case 15:e->a=rd_u1(&r);e->b=rd_u16be(&r);break;
+  default:return fail(out,TZ_JVM_E_CONSTANT_TAG,&r);
+  }
+  if(r.err)return fail(out,TZ_JVM_E_BOUNDS,&r);
+ }
+ if(!validate_cp(out))return fail(out,TZ_JVM_E_CONSTANT_REF,&r);
+ out->access_flags=rd_u16be(&r);out->this_class=rd_u16be(&r);out->super_class=rd_u16be(&r);
+ if(!cp_index_ok(out,out->this_class,7u)||(out->super_class&&!cp_index_ok(out,out->super_class,7u)))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ out->interface_count=rd_u16be(&r);
+ if(out->interface_count){out->interfaces=(uint16_t*)calloc(out->interface_count,sizeof(uint16_t));if(!out->interfaces)return fail(out,TZ_JVM_E_LIMIT,&r);}
+ for(i=0;i<out->interface_count;i++){out->interfaces[i]=rd_u16be(&r);if(!cp_index_ok(out,out->interfaces[i],7u))return fail(out,TZ_JVM_E_STRUCTURE,&r);}
+ out->fields_count=rd_u16be(&r);
+ if(!parse_members(&r,out,out->fields_count,&out->fields))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ out->methods_count=rd_u16be(&r);
+ if(!parse_members(&r,out,out->methods_count,&out->methods))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ out->attributes_count=rd_u16be(&r);
+ if(!parse_attributes(&r,out,out->attributes_count,&out->attributes))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ if(r.err||r.pos!=r.len)return fail(out,TZ_JVM_E_BOUNDS,&r);
+ out->bytes_consumed=r.pos;out->status=TZ_JVM_OK;return TZ_JVM_OK;
+}
+void tz_jvm_class_free(TzJvmClass *c) {
+ uint16_t i;if(!c)return;
+ for(i=0;i<c->fields_count;i++)free(c->fields[i].attributes);
+ for(i=0;i<c->methods_count;i++)free(c->methods[i].attributes);
+ free(c->fields);free(c->methods);free(c->interfaces);free(c->attributes);free(c->constant_pool);
+ memset(c,0,sizeof(*c));
+}
+const char *tz_jvm_status_name(TzJvmStatus s) {
+ switch(s){case TZ_JVM_OK:return "OK";case TZ_JVM_E_ARGUMENT:return "ARGUMENT";case TZ_JVM_E_BOUNDS:return "BOUNDS";case TZ_JVM_E_MAGIC:return "MAGIC";case TZ_JVM_E_VERSION:return "VERSION";case TZ_JVM_E_CONSTANT_TAG:return "CONSTANT_TAG";case TZ_JVM_E_CONSTANT_REF:return "CONSTANT_REF";case TZ_JVM_E_STRUCTURE:return "STRUCTURE";case TZ_JVM_E_LIMIT:return "LIMIT";default:return "UNKNOWN";}
+}
