@@ -537,13 +537,13 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
 }
 
 TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out) {
- TzJvmStatus status;size_t offset;uint16_t member;uint8_t stage;
+ TzJvmStatus status;size_t offset,code_start;uint32_t code_pc;uint16_t member;uint8_t stage;
  if(!out)return TZ_JVM_E_ARGUMENT;
  status=parse_class_inner(data,length,out);
  if(status==TZ_JVM_OK)return status;
- offset=out->error_offset;member=out->error_member_index;stage=out->error_stage;
+ offset=out->error_offset;member=out->error_member_index;stage=out->error_stage;code_start=out->error_code_start;code_pc=out->error_code_pc;
  tz_jvm_class_free(out);
- out->status=status;out->error_offset=offset;out->error_member_index=member;out->error_stage=stage;
+ out->status=status;out->error_offset=offset;out->error_member_index=member;out->error_stage=stage;out->error_code_start=code_start;out->error_code_pc=code_pc;
  return status;
 }
 
