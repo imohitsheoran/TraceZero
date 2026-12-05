@@ -16,8 +16,8 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 corepack prepare pnpm@9.15.0 --activate
 Push-Location frontend
-pnpm install --no-frozen-lockfile
-pnpm build
-pnpm lint
+corepack pnpm install --no-frozen-lockfile
+corepack pnpm build
+corepack pnpm lint
 Pop-Location
 Write-Host "TraceZero local verification completed."
