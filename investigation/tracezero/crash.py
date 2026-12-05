@@ -72,10 +72,10 @@ def parse_hs_err(text:str,artifact:bytes|None=None)->dict:
     raw=artifact if artifact is not None else text.encode()
     def one(pattern):
         m=re.search(pattern,text,re.MULTILINE); return m.group(1).strip() if m else None
-    problem=one(r"^#\\s+Problematic frame:\\s*(.*)$")
-    jvm=one(r"^#\\s+JRE version:\\s*(.*)$")
-    vm=one(r"^#\\s+Java VM:\\s*(.*)$")
-    crash_header=re.search(r"^#\\s+(SIG[A-Z0-9]+)\\s+\\(([^)]*)\\).*?pid=(\\d+),\\s*tid=(\\d+)",text,re.MULTILINE)
+    problem=one(r"^#\s+Problematic frame:\s*(.*)$")
+    jvm=one(r"^#\s+JRE version:\s*(.*)$")
+    vm=one(r"^#\s+Java VM:\s*(.*)$")
+    crash_header=re.search(r"^#\s+(SIG[A-Z0-9]+)\s+\\(([^)]*)\\).*?pid=(\d+),\s*tid=(\d+)",text,re.MULTILINE)
     signal={"name":crash_header.group(1),"code":crash_header.group(2)} if crash_header else None
     pid=int(crash_header.group(3)) if crash_header else None
     tid=crash_header.group(4) if crash_header else None
@@ -86,7 +86,7 @@ def parse_hs_err(text:str,artifact:bytes|None=None)->dict:
         current_name=named.group(1) if named else None
     threads=[{"raw":m.group(1)} for m in re.finditer(r"^Current thread \\(([^)]*)\\):",text,re.MULTILINE)]
     def section(name):
-        match=re.search(r"^"+re.escape(name)+r":\\s*$",text,re.MULTILINE)
+        match=re.search(r"^"+re.escape(name)+r":\s*$",text,re.MULTILINE)
         if not match:return []
         tail=text[match.end():]
         lines=[]
@@ -94,7 +94,7 @@ def parse_hs_err(text:str,artifact:bytes|None=None)->dict:
             if not line.strip():
                 if lines:break
                 continue
-            if re.match(r"^[A-Z][A-Za-z /_-]+:\\s*$",line):break
+            if re.match(r"^[A-Z][A-Za-z /_-]+:\s*$",line):break
             lines.append(line.strip())
         return lines
     native_frames=section("Native frames")
