@@ -75,16 +75,16 @@ def parse_hs_err(text:str,artifact:bytes|None=None)->dict:
     problem=one(r"^#\s+Problematic frame:\s*(.*)$")
     jvm=one(r"^#\s+JRE version:\s*(.*)$")
     vm=one(r"^#\s+Java VM:\s*(.*)$")
-    crash_header=re.search(r"^#\s+(SIG[A-Z0-9]+)\s+\\(([^)]*)\\).*?pid=(\d+),\s*tid=(\d+)",text,re.MULTILINE)
+    crash_header=re.search(r"^#\s+(SIG[A-Z0-9]+)\s+\(([^)]*)\).*?pid=(\d+),\s*tid=(\d+)",text,re.MULTILINE)
     signal={"name":crash_header.group(1),"code":crash_header.group(2)} if crash_header else None
     pid=int(crash_header.group(3)) if crash_header else None
     tid=crash_header.group(4) if crash_header else None
-    current_raw=one(r"^Current thread \\(([^)]*)\\):")
+    current_raw=one(r"^Current thread \(([^)]*)\):")
     current_name=None
     if current_raw:
         named=re.search(r'JavaThread "([^"]+)"',current_raw)
         current_name=named.group(1) if named else None
-    threads=[{"raw":m.group(1)} for m in re.finditer(r"^Current thread \\(([^)]*)\\):",text,re.MULTILINE)]
+    threads=[{"raw":m.group(1)} for m in re.finditer(r"^Current thread \(([^)]*)\):",text,re.MULTILINE)]
     def section(name):
         match=re.search(r"^"+re.escape(name)+r":\s*$",text,re.MULTILINE)
         if not match:return []
@@ -111,7 +111,7 @@ def parse_thread_dump(text:str,artifact:bytes|None=None)->dict:
     raw=artifact if artifact is not None else text.encode()
     threads=[]; current=None; deadlock_lines=[]; in_deadlock=False
     header_re=re.compile(r'^"(?P<name>.*)"\s+#(?P<number>\d+)\s+(?P<attrs>.*)$')
-    lock_re=re.compile(r'^\s*-\s+(?P<kind>waiting to lock|waiting on|parking to wait for|locked|waiting to re-lock in wait)\s+<(?P<id>[^>]+)>(?:\s+\\((?P<owner>[^)]*)\\))?')
+    lock_re=re.compile(r'^\s*-\s+(?P<kind>waiting to lock|waiting on|parking to wait for|locked|waiting to re-lock in wait)\s+<(?P<id>[^>]+)>(?:\s+\((?P<owner>[^)]*)\))?')
     for line in text.splitlines():
         if "Java-level deadlock" in line or "Found one Java-level deadlock" in line:
             in_deadlock=True
