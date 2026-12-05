@@ -41,6 +41,7 @@ def test_analyzer_reports_repeated_stackoverflow_frames_as_a_signal_not_proof():
     assert candidate["verified"] is False
     assert any("not a proven call cycle" in item for item in candidate["limitations"])
 
+
 def test_analyzer_covers_class_loading_native_and_verification_failures():
     crash = {"exceptions": [
         {"type": "java.lang.NoClassDefFoundError", "frames": []},
@@ -56,6 +57,7 @@ def test_analyzer_covers_class_loading_native_and_verification_failures():
     assert "bytecode verification" in candidates[2]["claim"]
     assert "initialization" in candidates[3]["claim"]
 
+
 def test_analyzer_covers_array_store_and_linkage_subclasses():
     crash = {"exceptions": [
         {"type": "java.lang.ArrayStoreException", "frames": []},
@@ -68,3 +70,21 @@ def test_analyzer_covers_array_store_and_linkage_subclasses():
     assert "Runtime linkage" in candidates[1]["claim"]
     assert "Runtime linkage" in candidates[2]["claim"]
     assert all(item["confidence"] == "low" for item in candidates)
+
+
+def test_analyzer_does_not_link_partial_class_or_method_names():
+    crash = {"exceptions": [{
+        "type": "java.lang.NullPointerException",
+        "frames": [
+            {"class": "app.A", "method": "run", "raw_line_no": 0},
+            {"class": "app.B", "method": "", "raw_line_no": 7},
+        ],
+    }]}
+    locations = [
+        {"id": "partial-class", "claim": "app.AB.run resolved to ()V"},
+        {"id": "partial-method", "claim": "app.B.runtime resolved to ()V"},
+        {"id": "valid", "claim": "app.A.run resolved to ()V"},
+    ]
+    candidate = analyze(crash, locations)[0]
+    assert candidate["supports"] == ["valid"]
+    assert "stacktrace:line 0" in candidate["provenance"]["input_refs"]
