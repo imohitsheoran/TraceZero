@@ -290,8 +290,11 @@ TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribu
  out->nested_attribute_count=rd_u16be(&r);
  out->nested_attributes_offset=a->data_offset+r.pos;
  for(i=0;i<out->nested_attribute_count;i++){
-  uint16_t name_index=rd_u16be(&r);uint32_t length=rd_u32be(&r);
-  if(!cp_index_ok(cf,name_index,1u)||length>r.len-r.pos)return TZ_JVM_E_STRUCTURE;
+  TzJvmAttribute nested;uint32_t length;
+  nested.name_index=rd_u16be(&r);length=rd_u32be(&r);nested.length=length;
+  nested.data_offset=a->data_offset+r.pos;
+  if(!cp_index_ok(cf,nested.name_index,1u)||length>r.len-r.pos||
+     !validate_fixed_attribute(cf,&nested))return TZ_JVM_E_STRUCTURE;
   (void)rd_bytes(&r,length);
  }
  end=r.pos;
