@@ -22,13 +22,13 @@ async def inspect_class(file:UploadFile=File(...)):
     return {"sha256":hashlib.sha256(data).hexdigest(),"class":parsed}
 
 @app.post("/v1/inspect/stacktrace")
-async def inspect_trace(file:UploadFile=File(...)):
+async def inspect_trace(file:UploadFile=File(...), redact:bool=False):
     data=await file.read(64*1024*1024+1)
     if len(data)>64*1024*1024:raise HTTPException(413,"artifact too large")
     text=data.decode("utf-8",errors="replace")
     if "Problematic frame:" in text:return parse_hs_err(text,data)
     if text.startswith('"') and "prio=" in text:return parse_thread_dump(text,data)
-    return parse_stacktrace(text,data)
+    return parse_stacktrace(text,data,redact=redact)
 
 async def _report_payload(request: Request):
     try:
