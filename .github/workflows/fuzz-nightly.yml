@@ -13,7 +13,7 @@ permissions:
 jobs:
   fuzz:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 55
     steps:
       - name: Download source snapshot
         run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" | tar -xz --strip-components=1
@@ -33,11 +33,24 @@ jobs:
         run: ./build-fuzz/reader_fuzz -max_total_time=900 -max_len=65536 -rss_limit_mb=1024 -artifact_prefix=artifacts/crashes/reader/crash- artifacts/reader
       - name: Fuzz Modified UTF-8 (15 minutes)
         run: ./build-fuzz/mutf8_fuzz -max_total_time=900 -max_len=65536 -rss_limit_mb=1024 -artifact_prefix=artifacts/crashes/mutf8/crash- artifacts/mutf8
+      - name: Configure JVM parser fuzz target
+        run: CC=clang cmake -S parser/jvm -B build-jvm-fuzz -DCMAKE_BUILD_TYPE=RelWithDebInfo -DTZ_ENABLE_SANITIZERS=ON
+      - name: Build JVM parser fuzzer
+        run: cmake --build build-jvm-fuzz --target jvm_class_fuzz --parallel
+      - name: Compile JVM parser fuzz seed
+        uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21'}
+      - name: Seed JVM parser corpus
+        run: |
+          mkdir -p artifacts/jvm artifacts/crashes/jvm
+          javac -g -parameters -d artifacts/jvm corpus/hello/Hello.java
+      - name: Fuzz JVM class parser (15 minutes)
+        run: ./build-jvm-fuzz/jvm_class_fuzz -max_total_time=900 -max_len=67108864 -rss_limit_mb=2048 -artifact_prefix=artifacts/crashes/jvm/crash- artifacts/jvm
       - name: Upload fuzz corpora and crash artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tracezero-c-core-fuzz-${{ github.run_id }}
+          name: tracezero-parser-fuzz-${{ github.run_id }}
           path: artifacts/
           if-no-files-found: warn
           retention-days: 14
