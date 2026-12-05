@@ -141,7 +141,7 @@ export default function App() {
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
-      anchor.href = url; anchor.download = `restored-${file.name.replace(/\\.ByteBr$/i, '')}`;
+      anchor.href = url; anchor.download = `restored-${file.name.replace(/\.ByteBr$/i, '')}`;
       document.body.appendChild(anchor); anchor.click(); anchor.remove();
       URL.revokeObjectURL(url);
     } catch (cause) {
