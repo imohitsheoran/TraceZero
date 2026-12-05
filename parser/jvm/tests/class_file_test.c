@@ -100,6 +100,33 @@ int main(int argc,char **argv){
   assert(tz_jvm_decode_code_attribute(&fake,&attr,&view)==TZ_JVM_E_STRUCTURE);
  }
  {
+  static const uint8_t ann_desc[]="LAnn;",ann_member[]="value";
+  static const uint8_t ann_name[]="RuntimeVisibleAnnotations";
+  static const uint8_t type_name[]="RuntimeVisibleTypeAnnotations";
+  static const uint8_t default_name[]="AnnotationDefault";
+  uint8_t good[]={0,1,0,1,0,2,'I',0,3};
+  uint8_t bad_tag[]={0,1,0,1,0,2,'X',0,3};
+  uint8_t type_good[]={0,1,0x13,0,0,0,1,0,2,'I',0,3};
+  uint8_t default_good[]={'I',0,3};
+  TzJvmCpEntry cp[5];TzJvmClass cf;TzJvmAttribute a;
+  memset(cp,0,sizeof(cp));memset(&cf,0,sizeof(cf));memset(&a,0,sizeof(a));
+  cp[1].tag=1;cp[1].bytes=ann_desc;cp[1].length=5;
+  cp[2].tag=1;cp[2].bytes=ann_member;cp[2].length=5;
+  cp[3].tag=3;
+  cp[4].tag=1;cp[4].bytes=ann_name;cp[4].length=(uint16_t)(sizeof(ann_name)-1u);
+  cf.constant_pool=cp;cf.constant_pool_count=5;cf.source=good;cf.source_length=sizeof(good);
+  a.name_index=4;a.length=sizeof(good);
+  assert(tz_jvm_validate_annotation_attribute(&cf,&a)==1);
+  cf.source=bad_tag;cf.source_length=sizeof(bad_tag);a.length=sizeof(bad_tag);
+  assert(tz_jvm_validate_annotation_attribute(&cf,&a)==0);
+  cp[4].bytes=type_name;cp[4].length=(uint16_t)(sizeof(type_name)-1u);
+  cf.source=type_good;cf.source_length=sizeof(type_good);a.length=sizeof(type_good);
+  assert(tz_jvm_validate_annotation_attribute(&cf,&a)==1);
+  cp[4].bytes=default_name;cp[4].length=(uint16_t)(sizeof(default_name)-1u);
+  cf.source=default_good;cf.source_length=sizeof(default_good);a.length=sizeof(default_good);
+  assert(tz_jvm_validate_annotation_attribute(&cf,&a)==1);
+ }
+ {
   TzJvmCpEntry cp[7];TzJvmClass fake;TzJvmCodeView invoke_view;
   static const uint8_t owner[]="Owner",method[]="m",descriptor[]="()V";
   uint8_t invokevirtual_ok[]={0xb6,0,6,0x57,0xb1};
