@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+import re
 
 RULES = {
     "TZ-NPE-001": {
@@ -58,14 +59,26 @@ RULES = {
 }
 
 
+def _claim_mentions_frame(claim: str, frame: dict) -> bool:
+    class_name = frame.get("class")
+    method_name = frame.get("method")
+    if not isinstance(class_name, str) or not class_name:
+        return False
+    if not isinstance(method_name, str) or not method_name:
+        return False
+    qualified_name = re.escape(f"{class_name}.{method_name}")
+    return re.search(rf"(?<![\w$]){qualified_name}(?![\w$])", claim) is not None
+
+
 def _matching_location_records(frames: list[dict], locations: list[dict]) -> list[dict]:
     matches = []
     for item in locations:
         record = item.get("record", item)
         claim = record.get("claim", "")
-        if record.get("id") and any(
-            frame.get("class") in claim and frame.get("method") in claim
-            for frame in frames
+        if (
+            record.get("id")
+            and isinstance(claim, str)
+            and any(_claim_mentions_frame(claim, frame) for frame in frames)
         ):
             matches.append(record)
     return matches
@@ -123,11 +136,11 @@ def analyze(crash: dict, locations: list[dict]) -> list[dict]:
             limitations.append("One or more linked location records contain contradictory evidence.")
 
         input_refs = [f"crash:{exception_type}"]
-        if exception.get("raw_line_no"):
+        if exception.get("raw_line_no") is not None:
             input_refs.append(f"stacktrace:line {exception['raw_line_no']}")
         input_refs.extend(
             f"stacktrace:line {frame['raw_line_no']}"
-            for frame in frames if frame.get("raw_line_no")
+            for frame in frames if frame.get("raw_line_no") is not None
         )
         results.append({
             "schema_version": "1.0.0",
