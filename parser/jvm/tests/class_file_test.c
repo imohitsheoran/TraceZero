@@ -42,8 +42,15 @@ int main(int argc,char **argv){
   { uint8_t bad_code[]={0xa7,0x00,0x02,0xb1}; TzJvmCodeView bad_view=view; bad_view.code=bad_code; bad_view.code_length=sizeof(bad_code); assert(tz_jvm_validate_bytecode(&fake,&bad_view)==TZ_JVM_E_STRUCTURE); }
   {
    uint8_t switch_code[]={0x03,0xaa,0,0,0,0,0,19,0,0,0,0,0,0,0,0,0,0,0,19,0xb1};
+   uint8_t lookup_switch[]={0x03,0xab,0,0,0,0,0,19,0,0,0,1,0,0,0,0,0,0,0,19,0xb1};
    TzJvmCodeView switch_view=view;switch_view.code=switch_code;switch_view.code_length=sizeof(switch_code);
    assert(tz_jvm_validate_bytecode(&fake,&switch_view)==TZ_JVM_OK);
+   switch_view.code=lookup_switch;switch_view.code_length=sizeof(lookup_switch);
+   assert(tz_jvm_validate_bytecode(&fake,&switch_view)==TZ_JVM_OK);
+   lookup_switch[19]=1;
+   assert(tz_jvm_validate_bytecode(&fake,&switch_view)==TZ_JVM_E_STRUCTURE);
+   lookup_switch[19]=19;
+   switch_view.code=switch_code;switch_view.code_length=sizeof(switch_code);
    switch_code[2]=1;assert(tz_jvm_validate_bytecode(&fake,&switch_view)==TZ_JVM_E_STRUCTURE);
    {
     uint8_t multi_switch[]={0x03,0xaa,0,0,0,0,0,23,0,0,0,0,0,0,0,1,0,0,0,23,0,0,0,23,0xb1};
