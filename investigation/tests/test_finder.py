@@ -83,3 +83,12 @@ def test_finder_does_not_claim_unique_location_for_multiple_matches():
     record = find_frames(crash, [doc])[0]["record"]
     assert record["confidence"] == "low"
     assert any("multiple candidate instructions" in item for item in record["limitations"])
+
+def test_finder_opcode_hints_cover_monitor_array_store_and_linkage_failures():
+    from tracezero.finder import OPCODE_HINTS
+
+    assert "monitorexit" in OPCODE_HINTS["IllegalMonitorStateException"]
+    assert "aastore" in OPCODE_HINTS["ArrayStoreException"]
+    assert "invokeinterface" in OPCODE_HINTS["NoSuchMethodError"]
+    assert "getfield" in OPCODE_HINTS["NoSuchFieldError"]
+    assert "invokestatic" in OPCODE_HINTS["UnsatisfiedLinkError"]
