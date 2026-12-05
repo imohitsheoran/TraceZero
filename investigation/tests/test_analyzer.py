@@ -55,3 +55,16 @@ def test_analyzer_covers_class_loading_native_and_verification_failures():
     assert "Native library" in candidates[1]["claim"]
     assert "bytecode verification" in candidates[2]["claim"]
     assert "initialization" in candidates[3]["claim"]
+
+def test_analyzer_covers_array_store_and_linkage_subclasses():
+    crash = {"exceptions": [
+        {"type": "java.lang.ArrayStoreException", "frames": []},
+        {"type": "java.lang.NoSuchMethodError", "frames": []},
+        {"type": "java.lang.BootstrapMethodError", "frames": []},
+    ]}
+    candidates = analyze(crash, [])
+    assert len(candidates) == 3
+    assert "array store" in candidates[0]["claim"]
+    assert "Runtime linkage" in candidates[1]["claim"]
+    assert "Runtime linkage" in candidates[2]["claim"]
+    assert all(item["confidence"] == "low" for item in candidates)
