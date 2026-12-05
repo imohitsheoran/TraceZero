@@ -7,7 +7,7 @@
 static const uint8_t hello[]={
  0xca,0xfe,0xba,0xbe,0,0,0,0x34,0,5,
  7,0,2, 1,0,1,'C', 7,0,4, 1,0,16,'j','a','v','a','/','l','a','n','g','/','O','b','j','e','c','t',
- 0x00,0x21,0,1,0,3,0,0,0,0,0,0
+ 0x00,0x21,0,1,0,3,0,0,0,0,0,0,0,0
 };
 int main(int argc,char **argv){
  TzJvmClass c;uint8_t bad[sizeof(hello)];assert(tz_jvm_parse_class(hello,sizeof(hello),&c)==TZ_JVM_OK);
