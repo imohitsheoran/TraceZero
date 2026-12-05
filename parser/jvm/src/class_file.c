@@ -793,6 +793,7 @@ static TzJvmStatus validate_bytecode_internal(const TzJvmClass *cf,const TzJvmCo
   if(len==1u&&(op==0xaa||op==0xab)){} 
   if(len==1u&&op==0xaa){size_t pad=(4u-((pc+1u)&3u))&3u;size_t q=pc+1u+pad;int32_t lo=(int32_t)((uint32_t)v->code[q+4]<<24|(uint32_t)v->code[q+5]<<16|(uint32_t)v->code[q+6]<<8|v->code[q+7]);int32_t hi=(int32_t)((uint32_t)v->code[q+8]<<24|(uint32_t)v->code[q+9]<<16|(uint32_t)v->code[q+10]<<8|v->code[q+11]);len=1u+pad+12u+(size_t)((int64_t)hi-lo+1)*4u;}
   if(len==1u&&op==0xab){size_t pad=(4u-((pc+1u)&3u))&3u;size_t q=pc+1u+pad;int32_t n=(int32_t)((uint32_t)v->code[q+4]<<24|(uint32_t)v->code[q+5]<<16|(uint32_t)v->code[q+6]<<8|v->code[q+7]);len=1u+pad+8u+(size_t)n*8u;}
+  if(!ok)break;
   pc+=len;
  }}
  free(boundary);if(error_pc&&!ok)*error_pc=bad_pc;return ok?TZ_JVM_OK:TZ_JVM_E_STRUCTURE;
