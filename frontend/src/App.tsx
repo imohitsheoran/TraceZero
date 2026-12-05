@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { downloadEvidence, saveInvestigation, sha256 } from './storage';
+import { useEffect, useMemo, useState } from 'react';
+import { downloadEvidence, listInvestigations, saveInvestigation, sha256 } from './storage';
 
 const MAX_BYTES = 64 * 1024 * 1024;
 type EvidenceReport = {
@@ -11,11 +11,24 @@ const API_BASE = (import.meta as ImportMeta & { env?: { VITE_API_URL?: string } 
 export default function App() {
   const [file, setFile] = useState<File | null>(null);
   const [report, setReport] = useState<EvidenceReport | null>(null);
+  const [history, setHistory] = useState<EvidenceReport[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState('overview');
   const [query, setQuery] = useState('');
   const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    listInvestigations()
+      .then(records => {
+        if (active) setHistory(records as EvidenceReport[]);
+      })
+      .catch(() => {
+        if (active) setError('Could not load saved investigations from this browser.');
+      });
+    return () => { active = false; };
+  }, []);
 
   const evidence = useMemo(() => report?.evidence.filter(item =>
     [item.claim, item.kind, item.source].join(' ').toLowerCase().includes(query.toLowerCase())
@@ -106,6 +119,7 @@ export default function App() {
       const next: EvidenceReport = { id: digest, artifactName: file.name, artifactSha256: digest,
         createdAt: new Date().toISOString(), artifactKind, status, evidence: facts };
       await saveInvestigation(next);
+      setHistory(previous => [next, ...previous.filter(item => item.id !== next.id)]);
       setReport(next); setActive('evidence');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Inspection failed.');
@@ -151,6 +165,10 @@ export default function App() {
 
   function chooseFile(next: File | undefined) {
     if (!next) return;
+    if (next.size > MAX_BYTES) {
+      setError('64 MiB artifact limit exceeded. Choose a smaller file.');
+      return;
+    }
     setFile(next); setReport(null); setError(''); setActive('upload');
   }
 
@@ -171,9 +189,9 @@ export default function App() {
       <header className="topbar"><div><span className="breadcrumb">Workspace</span><span className="crumb-sep">/</span><b>{active === 'overview' ? 'Overview' : active === 'upload' ? 'New investigation' : 'Evidence viewer'}</b></div><span className="mode-pill">● {API_BASE ? 'API CONNECTED' : 'LOCAL MODE'}</span></header>
       <div className="page-content">
         {active === 'overview' && <><div className="page-heading"><div><span className="eyebrow">INVESTIGATION WORKSPACE</span><h1>Software, under investigation.</h1><p>Inspect artifacts, preserve evidence, and keep every conclusion traceable.</p></div><button className="primary" onClick={() => setActive('upload')}>＋ New investigation</button></div>
-          <div className="metric-grid"><article className="metric"><span>WORKSPACE STATUS</span><b>Ready</b><small>Browser storage available</small></article><article className="metric"><span>LATEST ARTIFACT</span><b>{report ? report.artifactName : '—'}</b><small>{report ? report.artifactKind : 'No artifact inspected yet'}</small></article><article className="metric"><span>EVIDENCE RECORDS</span><b>{report?.evidence.length ?? 0}</b><small>Current local investigation</small></article></div>
+          <div className="metric-grid"><article className="metric"><span>WORKSPACE STATUS</span><b>Ready</b><small>Browser storage available</small></article><article className="metric"><span>LATEST ARTIFACT</span><b>{report?.artifactName ?? history[0]?.artifactName ?? '—'}</b><small>{report?.artifactKind ?? history[0]?.artifactKind ?? 'No artifact inspected yet'}</small></article><article className="metric"><span>EVIDENCE RECORDS</span><b>{report?.evidence.length ?? 0}</b><small>Current local investigation</small></article></div>
           <section className="panel"><div className="panel-title"><div><h2>Recent investigation</h2><p>Your latest local inspection</p></div><button className="text-button" onClick={() => setActive('evidence')} disabled={!report}>Open evidence →</button></div>
-            {report ? <div className="recent-row"><div className="file-icon">⌁</div><div className="file-details"><b>{report.artifactName}</b><small>{report.artifactSha256.slice(0, 24)}… · {new Date(report.createdAt).toLocaleString()}</small></div><span className="neutral-pill">{report.status}</span></div> : <div className="empty-state"><div className="empty-symbol">⌕</div><b>No investigations yet</b><p>Start by adding a Java class, JAR, or diagnostic artifact.</p><button className="secondary" onClick={() => setActive('upload')}>Choose an artifact</button></div>}
+            {history.length ? <div className="history-list">{history.slice(0, 8).map(item => <button className="recent-row history-item" key={item.id} onClick={() => { setReport(item); setActive('evidence'); }}><span className="file-icon">⌁</span><span className="file-details"><b>{item.artifactName}</b><small>{item.artifactSha256.slice(0, 24)}… · {new Date(item.createdAt).toLocaleString()}</small></span><span className="neutral-pill">{item.status}</span></button>)}</div> : <div className="empty-state"><div className="empty-symbol">⌕</div><b>No investigations yet</b><p>Start by adding a Java class, JAR, or diagnostic artifact.</p><button className="secondary" onClick={() => setActive('upload')}>Choose an artifact</button></div>}
           </section>
           <div className="notice"><b>Evidence-first preview</b><span>Browser header checks are unverified observations. Full parser results are marked separately. Dynamic execution is disabled.</span></div>
         </>}
