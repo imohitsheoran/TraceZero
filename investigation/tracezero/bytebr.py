@@ -36,7 +36,7 @@ def decode_bytebr(raw:bytes):
     if raw[len(MAGIC)+body_len:blob_off]!=MARK:raise ValueError("missing blob marker")
     body=json.loads(raw[len(MAGIC):len(MAGIC)+body_len])
     if body.get("magic")!="BYTEBR":raise ValueError("JSON magic mismatch")
-    expected=body.get("integrity",{}).get("content_hash"); h={k:v for k,v in body.items() if k!="volatile"}; h["integrity"]["content_hash"]=""
+    expected=body.get("integrity",{}).get("content_hash"); h={k:v for k,v in body.items() if k!="volatile"}; h["integrity"]=dict(body.get("integrity",{})); h["integrity"]["content_hash"]=""
     if expected!=hashlib.sha256(canonical(h)).hexdigest():raise ValueError("content hash mismatch")
     original=zlib.decompress(raw[blob_off:-FOOTER])
     if hashlib.sha256(original).hexdigest()!=body["original"]["sha256"]:raise ValueError("original blob hash mismatch")
