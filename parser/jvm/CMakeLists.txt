@@ -15,6 +15,8 @@ add_executable(class_file_test tests/class_file_test.c)
 target_link_libraries(class_file_test PRIVATE tzjvm)
 add_test(NAME class_file_test COMMAND class_file_test)
 add_test(NAME javac_class_integration COMMAND class_file_test ${CMAKE_CURRENT_BINARY_DIR}/Hello.class)
+add_executable(class_file_corpus tests/class_file_corpus.c)
+target_link_libraries(class_file_corpus PRIVATE tzjvm)
 
 if(CMAKE_C_COMPILER_ID MATCHES "Clang")
  add_executable(jvm_class_fuzz tests/class_file_fuzz.c)
