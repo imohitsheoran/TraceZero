@@ -90,7 +90,7 @@ def restore_main():
 def verify_main():
     p=argparse.ArgumentParser();p.add_argument("input",type=Path);p.add_argument("original",nargs="?",type=Path);a=p.parse_args()
     try:
-        body,data=decode_bytebr(a.input.read_bytes())
+        _body,data=decode_bytebr(a.input.read_bytes())
         if a.original and hashlib.sha256(a.original.read_bytes()).digest()!=hashlib.sha256(data).digest():raise ValueError("provided original file hash mismatch")
         print(json.dumps({"ok":True,"sha256":hashlib.sha256(data).hexdigest()}))
     except Exception as e:print(json.dumps({"ok":False,"error":str(e)}));raise SystemExit(1)
