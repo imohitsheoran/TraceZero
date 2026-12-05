@@ -28,5 +28,6 @@ Direct application and development dependencies are pinned to the versions below
 | pnpm | 9.15.0 | MIT | Frontend package manager |
 | GitHub Actions checkout/setup actions | v4/v5 | MIT | CI toolchain |
 | pnpm/action-setup | v4 | MIT | CI package manager setup |
+| Gitleaks | 8.21.2 | MIT | Secret scanning in CI |
 
 No third-party/customer binary samples are committed. Java corpus fixtures are authored in-repository and compiled during CI. Review dependency updates monthly and update this table with every direct dependency change.
