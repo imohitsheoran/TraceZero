@@ -388,7 +388,7 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
   else if(op==0xc6u||op==0xc7u){rel=(int16_t)((v->code[pc+1]<<8)|v->code[pc+2]);len=3u;}
   else if(op==0xc8u||op==0xc9u){rel=(int32_t)((uint32_t)v->code[pc+1]<<24|(uint32_t)v->code[pc+2]<<16|(uint32_t)v->code[pc+3]<<8|v->code[pc+4]);len=5u;}
   else if(op==0xaa||op==0xab){size_t pad=(4u-((pc+1u)&3u))&3u;size_t q=pc+1u+pad,k;int32_t d=(int32_t)((uint32_t)v->code[q]<<24|(uint32_t)v->code[q+1]<<16|(uint32_t)v->code[q+2]<<8|v->code[q+3]);int64_t dest=(int64_t)start+d;if(dest<0||dest>=v->code_length||!boundary[(size_t)dest])ok=0;
-   if(op==0xaa){int32_t lo=(int32_t)((uint32_t)v->code[q+8]<<24|(uint32_t)v->code[q+9]<<16|(uint32_t)v->code[q+10]<<8|v->code[q+11]);int32_t hi=(int32_t)((uint32_t)v->code[q+8]<<24|(uint32_t)v->code[q+9]<<16|(uint32_t)v->code[q+10]<<8|v->code[q+11]);size_t n=(size_t)((int64_t)hi-lo+1);for(k=0;k<n;k++){size_t z=q+12u+k*4u;int32_t off=(int32_t)((uint32_t)v->code[z]<<24|(uint32_t)v->code[z+1]<<16|(uint32_t)v->code[z+2]<<8|v->code[z+3]);int64_t t=(int64_t)start+off;if(t<0||t>=v->code_length||!boundary[(size_t)t])ok=0;}len=1u+pad+12u+n*4u;}
+   if(op==0xaa){int32_t lo=(int32_t)((uint32_t)v->code[q+4]<<24|(uint32_t)v->code[q+5]<<16|(uint32_t)v->code[q+6]<<8|v->code[q+7]);int32_t hi=(int32_t)((uint32_t)v->code[q+8]<<24|(uint32_t)v->code[q+9]<<16|(uint32_t)v->code[q+10]<<8|v->code[q+11]);size_t n=(size_t)((int64_t)hi-lo+1);for(k=0;k<n;k++){size_t z=q+12u+k*4u;int32_t off=(int32_t)((uint32_t)v->code[z]<<24|(uint32_t)v->code[z+1]<<16|(uint32_t)v->code[z+2]<<8|v->code[z+3]);int64_t t=(int64_t)start+off;if(t<0||t>=v->code_length||!boundary[(size_t)t])ok=0;}len=1u+pad+12u+n*4u;}
    else {int32_t n=(int32_t)((uint32_t)v->code[q+4]<<24|(uint32_t)v->code[q+5]<<16|(uint32_t)v->code[q+6]<<8|v->code[q+7]);for(k=0;k<(size_t)n;k++){size_t z=q+12u+k*8u;int32_t off=(int32_t)((uint32_t)v->code[z+4]<<24|(uint32_t)v->code[z+5]<<16|(uint32_t)v->code[z+6]<<8|v->code[z+7]);int64_t t=(int64_t)start+off;if(t<0||t>=v->code_length||!boundary[(size_t)t])ok=0;}len=1u+pad+8u+(size_t)n*8u;}
   }
   if(rel){int64_t dest=(int64_t)start+rel;if(dest<0||dest>=v->code_length||!boundary[(size_t)dest])ok=0;}
@@ -398,7 +398,7 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
   else if(op==0x11||op==0x13||op==0x14||op==0x84||(op>=0x99&&op<=0xa8)||(op>=0xb2&&op<=0xb8)||op==0xbb||op==0xbd||op==0xc0||op==0xc1||op==0xc6||op==0xc7)len=3u;
   else if(op==0x10||op==0x12||(op>=0x15&&op<=0x19)||(op>=0x36&&op<=0x3a)||op==0xa9||op==0xbc)len=2u;
   if(len==1u&&(op==0xaa||op==0xab)){} 
-  if(len==1u&&op==0xaa){size_t pad=(4u-((pc+1u)&3u))&3u;size_t q=pc+1u+pad;int32_t lo=(int32_t)((uint32_t)v->code[q+8]<<24|(uint32_t)v->code[q+9]<<16|(uint32_t)v->code[q+10]<<8|v->code[q+11]);int32_t hi=(int32_t)((uint32_t)v->code[q+8]<<24|(uint32_t)v->code[q+9]<<16|(uint32_t)v->code[q+10]<<8|v->code[q+11]);len=1u+pad+12u+(size_t)((int64_t)hi-lo+1)*4u;}
+  if(len==1u&&op==0xaa){size_t pad=(4u-((pc+1u)&3u))&3u;size_t q=pc+1u+pad;int32_t lo=(int32_t)((uint32_t)v->code[q+4]<<24|(uint32_t)v->code[q+5]<<16|(uint32_t)v->code[q+6]<<8|v->code[q+7]);int32_t hi=(int32_t)((uint32_t)v->code[q+8]<<24|(uint32_t)v->code[q+9]<<16|(uint32_t)v->code[q+10]<<8|v->code[q+11]);len=1u+pad+12u+(size_t)((int64_t)hi-lo+1)*4u;}
   if(len==1u&&op==0xab){size_t pad=(4u-((pc+1u)&3u))&3u;size_t q=pc+1u+pad;int32_t n=(int32_t)((uint32_t)v->code[q+4]<<24|(uint32_t)v->code[q+5]<<16|(uint32_t)v->code[q+6]<<8|v->code[q+7]);len=1u+pad+8u+(size_t)n*8u;}
   pc+=len;
  }}
