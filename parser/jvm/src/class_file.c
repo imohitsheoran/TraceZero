@@ -167,7 +167,7 @@ static int annotation_value(Reader *r,const TzJvmClass *c,unsigned depth) {
  case 'c':
   ix=rd_u16be(r);return !r->err&&cp_index_ok(c,ix,1u)&&
     ((c->constant_pool[ix].length==1u&&c->constant_pool[ix].bytes[0]=='V')||
-     tz_jvm_validate_descriptor(c->constant_pool[ix].bytes,c->constant_pool[ix].length,0)));
+     tz_jvm_validate_descriptor(c->constant_pool[ix].bytes,c->constant_pool[ix].length,0));
  case '@':return annotation_body(r,c,depth+1u);
  case '[': {
   uint16_t n=rd_u16be(r),i;
