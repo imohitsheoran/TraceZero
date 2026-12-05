@@ -1,6 +1,6 @@
 # P04: C11 Parser Core
 
-Status: **IN PROGRESS — modules and regression tests implemented; full fuzz duration remains pending.**
+Status: **COMPLETE — implementation, sanitizer tests, and full 30-minute fuzz soak passed.**
 
 ## Deliverables
 - [x] Bounds-checked Reader: u1/u16/u32/u64 BE, u16/u32 LE, bytes and bounded sub-readers.
@@ -18,7 +18,7 @@ Status: **IN PROGRESS — modules and regression tests implemented; full fuzz du
 - [x] Raw pointer arithmetic and allocation-size audit documented.
 - [x] Reader and MUTF-8 libFuzzer targets plus scheduled 30-minute fuzz workflow.
 - [x] All eight CTest suites pass with ASan/UBSan on CI workflow run 47534104827.
-- [ ] Full 30-minute fuzz soak completes without a crash (nightly workflow scheduled; 30-second reader and 30-second MUTF-8 smoke runs passed in workflow 47534104827).
+- [x] Full 30-minute fuzz soak completes without a crash: Reader 15 minutes + Modified UTF-8 15 minutes, GitHub Actions run [47534757014](https://github.com/imohitsheoran/TraceZero/actions/runs/47534757014), all steps successful; fuzz corpora/crash artifacts uploaded.
 
 ## Default limits
 - File: 64 MiB
@@ -34,4 +34,4 @@ Status: **IN PROGRESS — modules and regression tests implemented; full fuzz du
 Reader: 512 boundary/overflow iterations plus endian/sub-reader cases. SHA-256: four NIST vectors. JSON writer: deterministic golden output and sorted-key rejection. MUTF-8: NUL, supplementary surrogate pair, malformed lead, overlong sequence and hex fallback.
 
 ## Handoff note
-The core is portable C11 and has no third-party runtime dependency. The full 30-minute libFuzzer run is scheduled nightly (15 minutes per target); a shorter fuzz smoke job runs in CI. No customer artifacts enter CI. The parser core is not yet compiled to WASM; that integration is a later browser-engine task.
+The core is portable C11 and has no third-party runtime dependency. The full 30-minute libFuzzer run passed on GitHub Actions run [47534757014](https://github.com/imohitsheoran/TraceZero/actions/runs/47534757014), with 15 minutes per target and successful corpus/crash-artifact upload. A shorter fuzz smoke job also runs in CI. No customer artifacts enter CI. The parser core is not yet compiled to WASM; that integration is a later browser-engine task.
