@@ -1,6 +1,6 @@
 # P05: JVM Class-File Parser (C11)
 
-Status: **IN PROGRESS — bounded class-file structure parser implemented; attribute semantics and differential/corpus gates remain.**
+Status: **IN PROGRESS — structural parser, descriptor checks, Code structure and bytecode validation are implemented; verification and semantic coverage gates remain.**
 
 ## Implemented in this increment
 - [x] C11 parser library under `parser/jvm`, linked to shared C11 core.
@@ -9,12 +9,16 @@ Status: **IN PROGRESS — bounded class-file structure parser implemented; attri
 - [x] Constant-pool reference validation, including method-handle kind/target compatibility.\n- [x] Field/method descriptor grammar validation (arrays, object types, parameter slot limits, return types).
 - [x] Class header, interfaces, fields, methods, and generic attribute table parsing.
 - [x] Attribute payload byte offsets and lengths retained without interpreting unknown payloads.\n- [x] Structured Code-attribute header/code/exception/nested-attribute boundary decoder with exception range and catch-type checks.
+- [x] Validate Code attributes during class parsing; reject missing/duplicate Code on concrete/abstract/native methods as applicable.
+- [x] Initial bytecode instruction-length, constant-pool operand, branch-boundary and switch-target validation.
+- [x] Reject non-zero switch padding and empty Code bodies.
+- [x] Guard partial-allocation cleanup when member parsing fails.
 - [x] Bounded Reader used for every read; malformed/truncated data and trailing bytes rejected.
 - [x] CMake build and initial regression test for a minimal class, bad magic, and truncation.
 - [x] GitHub Actions JVM parser job with ASan/UBSan enabled.
 
 ## Remaining acceptance gates
-- [ ] Fix any issues found by the first remote sanitizer build/test.
+- [ ] Obtain a green sanitizer CI run for the latest parser commit; earlier runs are still queued/in progress.
 - [ ] Decode and validate signatures, annotations, StackMapTable, Exceptions, line/local-variable tables, BootstrapMethods, records, nest/inner/enclosing metadata, modules and permitted-subclass attributes.
 - [ ] Decode bytecode instructions, validate operand widths/branch targets/switch padding and resolve constant-pool operands.
 - [ ] Add strict Modified UTF-8 semantic decoding while preserving malformed bytes and provenance.
