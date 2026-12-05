@@ -29,7 +29,7 @@ export default function App() {
       const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
       const prefix = new TextDecoder().decode(header.slice(0, 9));
       const extension = file.name.toLowerCase().split('.').pop() ?? '';
-      const artifactKind = prefix === 'BYTEBR/1\\n' ? 'ByteBr package'
+      const artifactKind = prefix === 'BYTEBR/1\n' ? 'ByteBr package'
         : header.length >= 4 && header[0] === 0xca && header[1] === 0xfe && header[2] === 0xba && header[3] === 0xbe
           ? 'Java class file' : header.length >= 4 && header[0] === 0x50 && header[1] === 0x4b
             ? 'ZIP / JAR archive' : ['txt', 'log', 'dump', 'out', 'err', 'hs_err'].includes(extension)
