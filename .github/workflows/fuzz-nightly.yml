@@ -1,0 +1,41 @@
+name: C Core Fuzzing
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Download source snapshot
+        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" | tar -xz --strip-components=1
+      - name: Configure Clang libFuzzer targets
+        run: CC=clang cmake -S parser/core -B build-fuzz -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      - name: Build fuzzers
+        run: cmake --build build-fuzz --target reader_fuzz mutf8_fuzz --parallel
+      - name: Create deterministic synthetic seed corpora
+        run: |
+          mkdir -p artifacts/reader artifacts/mutf8 corpus/fuzz-seeds
+          printf '\\x00\\x01\\x02\\x03\\xff\\xff' > artifacts/reader/bounds
+          printf '\\xca\\xfe\\xba\\xbe\\x00\\x34' > artifacts/reader/class-header
+          printf '\\x41\\xc0\\x80\\x42' > artifacts/mutf8/mutf8-null
+          printf '\\xed\\xa0\\xbd\\xed\\xb8\\x80' > artifacts/mutf8/surrogate-pair
+          printf '\\xff\\x80\\xc0\\x81' > artifacts/mutf8/invalid-sequence
+      - name: Fuzz bounded reader (15 minutes)
+        run: ./build-fuzz/reader_fuzz -max_total_time=900 -max_len=65536 -rss_limit_mb=1024 -artifact_prefix=artifacts/reader/crash- artifacts/reader
+      - name: Fuzz Modified UTF-8 (15 minutes)
+        run: ./build-fuzz/mutf8_fuzz -max_total_time=900 -max_len=65536 -rss_limit_mb=1024 -artifact_prefix=artifacts/mutf8/crash- artifacts/mutf8
+      - name: Upload fuzz corpora and crash artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tracezero-c-core-fuzz-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 14
