@@ -17,8 +17,8 @@ Status: **IN PROGRESS — modules and regression tests implemented; full fuzz du
 - [x] Reader boundary loops exceed 100 cases; golden JSON output test.
 - [x] Raw pointer arithmetic and allocation-size audit documented.
 - [x] Reader and MUTF-8 libFuzzer targets plus scheduled 30-minute fuzz workflow.
-- [ ] All eight CTest suites pass on latest CI snapshot.
-- [ ] At least one 30-minute scheduled fuzz run completes without a crash.
+- [x] All eight CTest suites pass with ASan/UBSan on CI workflow run 47534104827.
+- [ ] Full 30-minute fuzz soak completes without a crash (nightly workflow scheduled; 30-second per-target smoke is running in CI).
 
 ## Default limits
 - File: 64 MiB
