@@ -52,6 +52,19 @@ int main(int argc,char **argv){
    }
   }
   {
+   uint8_t exception_table[]={0,0,0,2,0,2,0,0};
+   uint8_t bad_exception_table[]={0,1,0,2,0,2,0,0};
+   uint8_t protected_code[]={0x10,0x01,0xb1};
+   TzJvmCodeView ex_view=view;
+   fake.source=exception_table;fake.source_length=sizeof(exception_table);
+   ex_view.code=protected_code;ex_view.code_length=sizeof(protected_code);
+   ex_view.exception_count=1u;ex_view.exception_table_offset=0u;
+   assert(tz_jvm_validate_bytecode(&fake,&ex_view)==TZ_JVM_OK);
+   fake.source=bad_exception_table;fake.source_length=sizeof(bad_exception_table);
+   assert(tz_jvm_validate_bytecode(&fake,&ex_view)==TZ_JVM_E_STRUCTURE);
+   fake.source=code_attr;fake.source_length=sizeof(code_attr);
+  }
+  {
    uint8_t good[]={0,1,0};
    uint8_t reserved[]={0,1,128};
    uint8_t bad_offset[]={0,1,64,0,1};
