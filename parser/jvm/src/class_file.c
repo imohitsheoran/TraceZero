@@ -314,8 +314,8 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
 
 void tz_jvm_class_free(TzJvmClass *c) {
  uint16_t i;if(!c)return;
- for(i=0;i<c->fields_count;i++)free(c->fields[i].attributes);
- for(i=0;i<c->methods_count;i++)free(c->methods[i].attributes);
+ if(c->fields)for(i=0;i<c->fields_count;i++)free(c->fields[i].attributes);
+ if(c->methods)for(i=0;i<c->methods_count;i++)free(c->methods[i].attributes);
  free(c->fields);free(c->methods);free(c->interfaces);free(c->attributes);free(c->constant_pool);
  memset(c,0,sizeof(*c));
 }
