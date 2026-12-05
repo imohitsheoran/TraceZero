@@ -7,9 +7,9 @@ export interface EvidenceRecord {
   schema_version: string;
   id: string;
   investigation_id: string;
-  kind: EvidenceKind;
+  kind: "location" | "instruction" | "exception_cause" | "dependency" | "observation" | "root_cause_candidate" | "reproduction";
   claim: string;
-  source: EvidenceSource;
+  source: "parser" | "analyzer" | "experiment" | "model_hypothesis";
   module: EvidenceRecordModule;
   provenance: EvidenceRecordProvenance;
   confidence: "high" | "medium" | "low";
