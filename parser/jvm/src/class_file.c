@@ -331,9 +331,9 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
  if(cp_utf8_equals(c,a->name_index,"BootstrapMethods")) {
   if(c->major_version<51u)return 0;
   n=rd_u16be(&r);
-  for(i=0;i<n;i++){uint16_t j,count=rd_u16be(&r);x=rd_u16be(&r);
+  for(i=0;i<n;i++){uint16_t j;x=rd_u16be(&r);{uint16_t count=rd_u16be(&r);
    if(!cp_index_ok(c,x,15u))return 0;
-   for(j=0;j<count;j++){y=rd_u16be(&r);if(!cp_index_ok(c,y,0u))return 0;}
+   for(j=0;j<count;j++){y=rd_u16be(&r);if(!cp_index_ok(c,y,0u))return 0;}}
   }
   return !r.err&&r.pos==r.len;
  }
