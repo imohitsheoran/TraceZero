@@ -27,7 +27,7 @@ typedef struct {
  const uint8_t *source; size_t source_length;
  size_t bytes_consumed;
  TzJvmStatus status;
- size_t error_offset; uint16_t error_member_index; uint8_t error_stage; size_t error_code_start; uint32_t error_code_pc;
+ size_t error_offset; uint16_t error_member_index; uint8_t error_stage; size_t error_code_start; uint32_t error_code_pc; uint32_t error_detail;
 } TzJvmClass;
 TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out);
 int tz_jvm_validate_descriptor(const uint8_t *descriptor,size_t length,int is_method);
