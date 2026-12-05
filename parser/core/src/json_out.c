@@ -130,7 +130,7 @@ int tz_json_key(TzJsonWriter *w, const char *key) {
     TzJsonFrame *frame;
     size_t len;
     int cmp;
-    if (w == NULL || w->err || key == NULL || w->depth == 0u) return 0;
+    if (w == NULL || w->err || key == NULL || w->depth == 0u) { if (w != NULL) w->err = 1; return 0; }
     frame = &w->stack[w->depth - 1u];
     if (frame->kind != TZ_JSON_OBJECT || frame->expect_value) { w->err = 1; return 0; }
     len = strlen(key);
@@ -147,7 +147,8 @@ int tz_json_key(TzJsonWriter *w, const char *key) {
     return 1;
 }
 int tz_json_string(TzJsonWriter *w, const char *value, size_t length) {
-    if ((value == NULL && length != 0u) || !before_value(w)) return 0;
+    if (value == NULL && length != 0u) { if (w != NULL) w->err = 1; return 0; }
+    if (!before_value(w)) return 0;
     return write_escaped(w, (const uint8_t *)value, length);
 }
 int tz_json_bytes_or_hex(TzJsonWriter *w, const uint8_t *bytes, size_t length) {
