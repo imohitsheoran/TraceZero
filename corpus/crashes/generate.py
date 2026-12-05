@@ -17,7 +17,7 @@ def main():
         for i in range(10):
             name=f"Crash{kind}{i:02d}"
             (ROOT/"src"/f"{name}.java").write_text(f"public class {name} {{ {body} }}\n",encoding="utf-8")
-            (ROOT/"traces"/f"{name}.txt").write_text(f'Exception in thread "main" java.lang.{exc}: fixture {i}\n\\tat {name}.run({name}.java:1)\n\\tat {name}.main({name}.java:1)\n',encoding="utf-8")
+            (ROOT/"traces"/f"{name}.txt").write_text(f'Exception in thread "main" java.lang.{exc}: fixture {i}\n\tat {name}.run({name}.java:1)\n\tat {name}.main({name}.java:1)\n',encoding="utf-8")
             row={"id":name,"exception":f"java.lang.{exc}","expected_method":"run","expected_opcode":opcode,"synthetic":True}
             (ROOT/"expected"/f"{name}.json").write_text(json.dumps(row,sort_keys=True,indent=2)+"\n",encoding="utf-8")
             rows.append(row)
