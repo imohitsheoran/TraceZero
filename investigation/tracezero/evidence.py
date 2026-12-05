@@ -35,7 +35,7 @@ def _schema_for(record: dict[str, Any], schema: dict[str, Any]) -> tuple[dict[st
     version = record.get("schema_version")
     if not isinstance(version, str):
         return {}, ["schema_version is required"]
-    match = re.fullmatch(r"(\\d+)\\.(\\d+)\\.(\\d+)", version)
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
     if not match:
         return {}, ["schema_version must use MAJOR.MINOR.PATCH"]
     major, minor, _patch = (int(x) for x in match.groups())
