@@ -73,7 +73,7 @@ jobs:
       - name: Run documented clean-machine verification
         run: time sh scripts/verify.sh
       - name: Build and verify real ByteBr Hello World binary
-        run: python corpus/hello/build_example.py --out-dir artifacts/hello
+        run: .venv/bin/python corpus/hello/build_example.py --out-dir artifacts/hello
       - uses: actions/upload-artifact@v4
         with:
           name: bytebr-hello-world
