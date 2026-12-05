@@ -30,7 +30,7 @@ def canonical_json(record: dict[str, Any]) -> bytes:
 
 def _schema_for(record: dict[str, Any], schema: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     record_type = record.get("record_type", "evidence")
-    if record_type not in RECORD_TYPES:
+    if not isinstance(record_type, str) or record_type not in RECORD_TYPES:
         return {}, [f"unsupported record_type: {record_type}"]
     version = record.get("schema_version")
     if not isinstance(version, str):
@@ -112,7 +112,12 @@ def validate_records(records: list[dict[str, Any]], schema_path: Path = SCHEMA) 
         if record.get("record_type", "evidence") != "evidence":
             errors.append(f"{record_id}: evidence collection may contain evidence records only")
             continue
-        for ref in record.get("supports", []) + record.get("contradicts", []):
+        refs = []
+        for field in ("supports", "contradicts"):
+            value = record.get(field, [])
+            if isinstance(value, list):
+                refs.extend(ref for ref in value if isinstance(ref, str))
+        for ref in refs:
             if ref not in known:
                 errors.append(f"{record_id}: unresolved evidence reference {ref}")
         superseded_by = record.get("superseded_by")
