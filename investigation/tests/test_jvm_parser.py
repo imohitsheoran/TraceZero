@@ -60,3 +60,27 @@ def test_valid_minimal_code_attribute_is_accepted():
     parsed = parse_class(_class_with_code(_valid_code_payload()))
     assert parsed["name"] == "Example"
     assert parsed["methods"][0]["attributes"][0]["name"] == "Code"
+
+
+def _minimal_class_with_constant_pool(cp: bytes, count: int) -> bytes:
+    header = b"\xca\xfe\xba\xbe\x00\x00\x00\x3d" + count.to_bytes(2, "big")
+    body = b"\x00\x21\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00"
+    return header + cp + body
+
+
+def test_constant_pool_class_reference_is_validated_before_resolution():
+    cp = b"\x07\x00\x09" + b"\x01\x00\x07Example"
+    with pytest.raises(ClassFormatError, match="invalid constant-pool index 9"):
+        parse_class(_minimal_class_with_constant_pool(cp, 3))
+
+
+def test_long_constant_requires_reserved_pool_slot():
+    cp = b"\x05" + b"\x00" * 8
+    with pytest.raises(ClassFormatError, match="missing reserved constant-pool slot"):
+        parse_class(_minimal_class_with_constant_pool(cp, 2))
+
+
+def test_method_handle_reference_kind_is_validated():
+    cp = b"\x0f\x00\x00\x00\x01"
+    with pytest.raises(ClassFormatError, match="invalid method-handle reference kind"):
+        parse_class(_minimal_class_with_constant_pool(cp, 2))
