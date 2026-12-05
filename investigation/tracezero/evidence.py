@@ -28,6 +28,12 @@ def canonical_json(record: dict[str, Any]) -> bytes:
     ).encode("utf-8")
 
 
+def canonical_hash_payload(record: dict[str, Any]) -> bytes:
+    """Canonical hash input with volatile creation timestamps excluded."""
+    stable = {key: value for key, value in record.items() if key not in {"created_at", "volatile"}}
+    return canonical_json(stable)
+
+
 def _schema_for(record: dict[str, Any], schema: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     record_type = record.get("record_type", "evidence")
     if not isinstance(record_type, str) or record_type not in RECORD_TYPES:
