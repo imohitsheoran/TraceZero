@@ -169,7 +169,7 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
  if(cp_utf8_equals(c,a->name_index,"LocalVariableTable")||
     cp_utf8_equals(c,a->name_index,"LocalVariableTypeTable")) {
   n=rd_u16be(&r);
-  for(i=0;i<n;i++){(void)rd_u16be(&r);(void)rd_u16be(&r);x=rd_u16be(&r);y=rd_u16be(&r);z=rd_u16be(&r);if(!cp_index_ok(c,x,1u)||!cp_index_ok(c,y,1u)||!cp_index_ok(c,z,1u))return 0;}
+  for(i=0;i<n;i++){(void)rd_u16be(&r);(void)rd_u16be(&r);x=rd_u16be(&r);y=rd_u16be(&r);z=rd_u16be(&r);(void)z;if(!cp_index_ok(c,x,1u)||!cp_index_ok(c,y,1u))return 0;}
   return !r.err&&r.pos==r.len;
  }
  if(cp_utf8_equals(c,a->name_index,"Synthetic")||cp_utf8_equals(c,a->name_index,"Deprecated")||
