@@ -39,8 +39,6 @@ def test_bytebr_restore_rejects_truncated_compressed_payload(tmp_path):
     original = _compiled_class(tmp_path)
     valid = make_bytebr(original, "Tiny.class")
     body, _ = decode_bytebr(valid)
-    from tracezero.bytebr import FOOTER
-
     body_bytes = canonical(body)
     blob_offset = len(MAGIC) + len(body_bytes) + len(MARK)
     truncated_blob = zlib.compress(original)[:-2]
