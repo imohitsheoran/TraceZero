@@ -54,6 +54,35 @@ int main(int argc,char **argv){
   attr.length--;
   assert(tz_jvm_decode_code_attribute(&fake,&attr,&view)==TZ_JVM_E_STRUCTURE);
  }
+ {
+  TzJvmCpEntry cp[7];TzJvmClass fake;TzJvmCodeView invoke_view;
+  static const uint8_t owner[]="Owner",method[]="m",descriptor[]="()V";
+  uint8_t invokevirtual_ok[]={0xb6,0,6,0x57,0xb1};
+  uint8_t invokeinterface_ok[]={0xb9,0,6,1,0,0x57,0xb1};
+  uint8_t invoke_view_code[]={0xb8,0,6,0x57,0xb1};
+  memset(cp,0,sizeof(cp));memset(&fake,0,sizeof(fake));
+  cp[1].tag=7;cp[1].a=2;
+  cp[2].tag=1;cp[2].bytes=owner;cp[2].length=5;
+  cp[3].tag=1;cp[3].bytes=method;cp[3].length=1;
+  cp[4].tag=1;cp[4].bytes=descriptor;cp[4].length=3;
+  cp[5].tag=12;cp[5].a=3;cp[5].b=4;
+  cp[6].tag=10;cp[6].a=1;cp[6].b=5;
+  fake.constant_pool=cp;fake.constant_pool_count=7;fake.major_version=52;
+  invoke_view=view;invoke_view.max_stack=1;invoke_view.max_locals=1;
+  invoke_view.code=invokevirtual_ok;invoke_view.code_length=sizeof(invokevirtual_ok);
+  assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_OK);
+  cp[6].tag=11;
+  assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_E_STRUCTURE);
+  invoke_view.code=invoke_view_code;invoke_view.code_length=sizeof(invoke_view_code);
+  fake.major_version=51;
+  assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_E_STRUCTURE);
+  fake.major_version=52;
+  assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_OK);
+  invoke_view.code=invokeinterface_ok;invoke_view.code_length=sizeof(invokeinterface_ok);
+  assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_OK);
+  invokeinterface_ok[3]=2;
+  assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_E_STRUCTURE);
+ }
  assert(tz_jvm_validate_descriptor((const uint8_t *)"Ljava/lang/String;",18u,0));
  assert(tz_jvm_validate_descriptor((const uint8_t *)"(IJ[Ljava/lang/String;)V",24u,1));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lbroken",7u,0));
