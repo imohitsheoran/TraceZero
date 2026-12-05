@@ -27,8 +27,11 @@ export default function App() {
     try {
       if (file.size > MAX_BYTES) throw new Error('64 MiB artifact limit exceeded.');
       const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+      const extension = file.name.toLowerCase().split('.').pop() ?? '';
       const artifactKind = header.length >= 4 && header[0] === 0xca && header[1] === 0xfe && header[2] === 0xba && header[3] === 0xbe
-        ? 'Java class file' : header.length >= 4 && header[0] === 0x50 && header[1] === 0x4b ? 'ZIP / JAR archive' : 'Unknown artifact';
+        ? 'Java class file' : header.length >= 4 && header[0] === 0x50 && header[1] === 0x4b
+          ? 'ZIP / JAR archive' : ['txt', 'log', 'dump', 'out', 'err'].includes(extension)
+            ? 'JVM diagnostic artifact' : 'Unknown artifact';
       const digest = await sha256(file);
       let facts: EvidenceReport['evidence'] = [{
         id: `obs-${digest.slice(0, 12)}`, kind: 'observation',
@@ -36,14 +39,46 @@ export default function App() {
         verified: false, provenance: { artifact_sha256: digest, offset: '0x0' }
       }];
       let status = 'Header check only';
-      if (API_BASE && artifactKind === 'Java class file') {
+      if (API_BASE && (artifactKind === 'Java class file' || artifactKind === 'JVM diagnostic artifact')) {
         const body = new FormData(); body.append('file', file);
-        const response = await fetch(`${API_BASE}/v1/inspect/class`, { method: 'POST', body, credentials: 'include' });
+        const endpoint = artifactKind === 'Java class file' ? '/v1/inspect/class' : '/v1/inspect/stacktrace';
+        const response = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', body, credentials: 'include' });
         if (!response.ok) throw new Error(`Parser API returned HTTP ${response.status}`);
         const parsed = await response.json();
-        facts = [{ id: `parser-${digest.slice(0, 12)}`, kind: 'observation',
-          claim: `Parser accepted class ${String(parsed.class?.name ?? '(unnamed)')} and returned structural facts`,
-          source: 'parser', verified: true, provenance: { artifact_sha256: digest, offset: '0x0' } }];
+        if (artifactKind === 'Java class file') {
+          facts = [{ id: `parser-${digest.slice(0, 12)}`, kind: 'observation',
+            claim: `Parser accepted class ${String(parsed.class?.name ?? '(unnamed)')} and returned structural facts`,
+            source: 'parser', verified: true, provenance: { artifact_sha256: digest, offset: '0x0' } }];
+        } else {
+          const extracted: EvidenceReport['evidence'] = [];
+          for (const [index, exception] of (parsed.exceptions ?? []).entries()) {
+            extracted.push({ id: `exception-${index + 1}-${digest.slice(0, 8)}`, kind: 'exception',
+              claim: `${String(exception.type ?? 'Exception')}: ${String(exception.message ?? '')}`,
+              source: 'parser', verified: true,
+              provenance: { artifact_sha256: digest, offset: `line:${String(exception.raw_line_no ?? 0)}` } });
+            for (const [frameIndex, frame] of (exception.frames ?? []).entries()) {
+              extracted.push({ id: `frame-${index + 1}-${frameIndex + 1}-${digest.slice(0, 8)}`,
+                kind: 'stack_frame',
+                claim: `${String(frame.class ?? '?')}.${String(frame.method ?? '?')} (${String(frame.file ?? 'unknown source')}${frame.line ? `:${frame.line}` : ''})`,
+                source: 'parser', verified: true,
+                provenance: { artifact_sha256: digest, offset: `line:${String(frame.raw_line_no ?? 0)}` } });
+            }
+          }
+          for (const [index, thread] of (parsed.threads ?? []).entries()) {
+            extracted.push({ id: `thread-${index + 1}-${digest.slice(0, 8)}`, kind: 'thread',
+              claim: String(thread.header ?? thread.raw ?? 'JVM thread record'),
+              source: 'parser', verified: true,
+              provenance: { artifact_sha256: digest, offset: '0x0' } });
+          }
+          if (parsed.problematic_frame) {
+            extracted.push({ id: `problem-frame-${digest.slice(0, 8)}`, kind: 'problematic_frame',
+              claim: String(parsed.problematic_frame), source: 'parser', verified: true,
+              provenance: { artifact_sha256: digest, offset: '0x0' } });
+          }
+          facts = extracted.length ? extracted : [{ id: `parser-${digest.slice(0, 12)}`, kind: 'observation',
+            claim: `Parser identified ${String(parsed.kind ?? 'diagnostic artifact')} but extracted no structured records`,
+            source: 'parser', verified: true, provenance: { artifact_sha256: digest, offset: '0x0' } }];
+        }
         status = 'Parser response received';
       }
       const next: EvidenceReport = { id: digest, artifactName: file.name, artifactSha256: digest,
