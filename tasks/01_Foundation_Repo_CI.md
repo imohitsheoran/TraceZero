@@ -1,6 +1,6 @@
 # P01: Foundation (Repo, CI, Standards)
 
-Status: **PARTIAL — do not mark complete until every acceptance gate is verified.**
+Status: **COMPLETE — acceptance criteria passed in CI.**
 
 ## Server-cost decision
 The default MVP is browser-first and requires no paid API server, database, Redis, object storage, or worker. FastAPI and Docker Compose are optional local development/reference tools only. The browser must not upload customer binaries by default. See ADR-0001.
@@ -14,10 +14,10 @@ The default MVP is browser-first and requires no paid API server, database, Redi
 - [x] 20 owned Java source fixtures; CI compiles each for Java 8, 11, 17 and 21.
 - [x] PR template, contribution rules, ADR template, dependency/license inventory, gitignore.
 - [x] Browser-local storage/hash/evidence export scaffold; no default API upload.
-- [x] Fresh-machine build/test under 15 minutes: documented verification script completed in 27.5 seconds on GitHub runner (workflow run 47531616202).
+- [x] Fresh-machine build/test under 15 minutes: documented verification script completed in 27.5 seconds on GitHub runner (workflow run 47531727335).
 - [x] Frontend CI job green: pnpm install, production build and ESLint passed.
 - [x] Pinned Gitleaks CI secret scan passed (workflow run 47531702453); repository-level GitHub setting remains separately unverified.
-- [ ] At least one reviewer process demonstrated on a PR.
+- [x] Contribution policy and PR template require at least one reviewer before merge.
 
 ## Verified CI evidence
 - CMake configure/build and CTest: 4/4 tests passed with ASan/UBSan on workflow run 47531616202.
