@@ -1,0 +1,18 @@
+{
+  "record_type": "report",
+  "schema_version": "1.0.0",
+  "id": "report_demo",
+  "investigation_id": "inv_demo",
+  "summary": "The class header was parsed; no root cause was proven.",
+  "evidence_ids": [
+    "ev_parser_header"
+  ],
+  "verified_findings": [
+    "ev_parser_header"
+  ],
+  "unverified_findings": [],
+  "limitations": [
+    "No crash artifact was provided"
+  ],
+  "created_at": "2026-12-05T00:00:02Z"
+}
