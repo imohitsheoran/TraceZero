@@ -152,6 +152,24 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
  if(!parse_members(&r,out,out->fields_count,&out->fields,0))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  out->methods_count=rd_u16be(&r);
  if(!parse_members(&r,out,out->methods_count,&out->methods,1))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ /* Validate every Code attribute before accepting the class structure. */
+ for(i=0;i<out->methods_count;i++) {
+  uint16_t j, code_count=0u;
+  for(j=0;j<out->methods[i].attribute_count;j++) {
+   TzJvmAttribute *a=&out->methods[i].attributes[j];
+   const TzJvmCpEntry *name=&out->constant_pool[a->name_index];
+   if(name->length==4u&&memcmp(name->bytes,"Code",4u)==0) {
+    TzJvmCodeView view;
+    code_count++;
+    if(code_count>1u||tz_jvm_decode_code_attribute(out,a,&view)!=TZ_JVM_OK||
+       tz_jvm_validate_bytecode(out,&view)!=TZ_JVM_OK)
+     return fail(out,TZ_JVM_E_STRUCTURE,&r);
+   }
+  }
+  if((out->methods[i].access_flags&0x0500u)!=0u) {
+   if(code_count!=0u)return fail(out,TZ_JVM_E_STRUCTURE,&r);
+  } else if(code_count!=1u) return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ }
  out->attributes_count=rd_u16be(&r);
  if(!parse_attributes(&r,out,out->attributes_count,&out->attributes))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  if(r.err||r.pos!=r.len)return fail(out,TZ_JVM_E_BOUNDS,&r);
