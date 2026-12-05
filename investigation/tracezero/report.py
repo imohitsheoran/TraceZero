@@ -114,10 +114,55 @@ def _safe_member(name: str) -> bool:
     path = PurePosixPath(name)
     return bool(name) and not path.is_absolute() and ".." not in path.parts and "\\\\" not in name and not name.startswith("/")
 
+def render_markdown(report: dict[str, Any]) -> str:
+    def escape(value: Any) -> str:
+        text = str(value).replace("\\", "\\\\")
+        for char in ("*", "_", "{", "}", "[", "]", "(", ")", "#", "+", "-", ".", "!", "|", "<", ">"):
+            text = text.replace(char, "\\" + char)
+        return text.replace("\r", "").replace("\n", " ")
+
+    lines = [
+        "# TraceZero Investigation Report",
+        "",
+        f"**Investigation:** {escape(report.get('investigation_id', 'unknown'))}",
+        f"**Status:** {escape(report.get('status', 'incomplete'))}",
+        f"**Created:** {escape(report.get('created_at', 'unknown'))}",
+        "",
+        "## Summary",
+        "",
+        escape(report.get("summary", "")),
+        "",
+    ]
+    for heading, key in (("Verified findings", "verified_findings"),
+                         ("Unverified findings / hypotheses", "unverified_findings")):
+        lines.extend((f"## {heading}", ""))
+        records = report.get(key, [])
+        if not records:
+            lines.extend(("_None recorded._", ""))
+            continue
+        for item in records:
+            lines.append(f"- **{escape(item.get('claim', ''))}**")
+            lines.append(
+                f"  - Evidence ID: {escape(item.get('evidence_id', ''))}; "
+                f"source: {escape(item.get('source', 'unknown'))}; "
+                f"confidence: {escape(item.get('confidence', 'low'))}"
+            )
+        lines.append("")
+    lines.extend(("## Limitations", ""))
+    limitations = report.get("limitations", [])
+    lines.extend([f"- {escape(item)}" for item in limitations] or ["_None recorded._"])
+    reproduction = report.get("reproduction", {})
+    lines.extend(("", "## Reproduction", "",
+                  f"**Status:** {escape(reproduction.get('status', 'not_run'))}",
+                  escape(reproduction.get('reason', 'Not performed')), ""))
+    return "\n".join(lines)
+
+
 def build_tzpkg(report: dict[str, Any]) -> bytes:
     files: dict[str, bytes] = {
         "report.json": canonical_json(report),
         "report.html": render_html(report).encode("utf-8"),
+        "report.md": render_markdown(report).encode("utf-8"),
         "verify.py": VERIFY_SCRIPT,
     }
     for index, record in enumerate(report.get("evidence", []), 1):
