@@ -80,6 +80,16 @@ def make_bytebr(class_bytes: bytes, template: dict) -> tuple[dict, bytes]:
     hash_input.pop("volatile", None)
     body["integrity"]["content_hash"] = hashlib.sha256(canonical(hash_input)).hexdigest()
     json_body = canonical(body)
+    check_hash = copy.deepcopy(body)
+    check_hash["integrity"]["content_hash"] = ""
+    check_hash.pop("volatile", None)
+    if hashlib.sha256(canonical(check_hash)).hexdigest() != body["integrity"]["content_hash"]:
+        raise ValueError("content hash verification failed")
+    final_spans = root_value_spans(json_body)
+    for entry in body["header"]["sections"]:
+        start, end = final_spans[entry["name"]]
+        if entry["offset"] != f"{start:020d}" or entry["size"] != f"{end - start:020d}":
+            raise ValueError(f"section index mismatch for {entry['name']}")
     blob_offset = len(MAGIC) + len(json_body) + len(MARKER)
     footer = FOOTER_MAGIC + struct.pack(">QQI", len(json_body), blob_offset, 1)
     return body, MAGIC + json_body + MARKER + compressed + footer
