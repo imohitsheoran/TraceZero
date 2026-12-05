@@ -14,17 +14,17 @@ The default MVP is browser-first and requires no paid API server, database, Redi
 - [x] 20 owned Java source fixtures; CI compiles each for Java 8, 11, 17 and 21.
 - [x] PR template, contribution rules, ADR template, dependency/license inventory, gitignore.
 - [x] Browser-local storage/hash/evidence export scaffold; no default API upload.
-- [ ] Fresh-machine build/test under 15 minutes demonstrated and recorded.
+- [x] Fresh-machine build/test under 15 minutes: documented verification script completed in 27.5 seconds on GitHub runner (workflow run 47531616202).
 - [x] Frontend CI job green: pnpm install, production build and ESLint passed.
-- [ ] Secret scanning enabled and verified in GitHub settings.
+- [ ] Pinned Gitleaks CI scan green; GitHub repository-level secret-scanning setting is not exposed by the current integration.
 - [ ] At least one reviewer process demonstrated on a PR.
 
 ## Verified CI evidence
-- CMake configure/build and CTest: 4/4 tests passed with ASan/UBSan on workflow run 47531225379.
-- Python Ruff, schema generation check, crash corpus generation and pytest: 7/7 passed on workflow run 47531225379.
-- Java corpus: 80 .class files generated from 20 owned .java sources across Java 8/11/17/21 on workflow run 47531225379.
-- Frontend pnpm install, TypeScript/Vite production build, and ESLint all passed on workflow run 47531225379.
-- All four CI jobs passed on workflow run 47531225379.
+- CMake configure/build and CTest: 4/4 tests passed with ASan/UBSan on workflow run 47531616202.
+- Python Ruff, schema generation check, crash corpus generation and pytest: 7/7 passed on workflow run 47531616202.
+- Java corpus: 80 .class files generated from 20 owned .java sources across Java 8/11/17/21 on workflow run 47531616202.
+- Frontend pnpm install, TypeScript/Vite production build, and ESLint all passed on workflow run 47531616202.
+- All four build/test CI jobs and the clean-machine verification passed on workflow run 47531616202.
 
 ## Handoff note
 Implemented repository scaffolding, local browser persistence, frontend static shell, Python/C foundations, and CI. The frontend currently performs local SHA-256 and a minimal magic-byte classification only; it is not yet a Java class/JAR parser. C11 core does not yet include strbuf, hashmap, canonical JSON streaming, or full limit/error modules. The default browser workflow is not yet connected to C/WASM. Do not claim full investigation capability until later tasks and acceptance tests pass.
