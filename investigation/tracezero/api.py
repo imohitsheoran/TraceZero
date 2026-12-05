@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException, UploadFile, File, Request
 from fastapi.responses import HTMLResponse, Response
 from .crash import parse_stacktrace, parse_hs_err, parse_thread_dump
 from .jvm import parse_class, ClassFormatError
+from .bytebr import make_bytebr, decode_bytebr
 from .evidence import validate_records
 from .report import build_report, build_tzpkg, render_html, render_markdown, verify_tzpkg
 import hashlib
@@ -117,6 +118,39 @@ async def create_report(request: Request):
 async def create_report_html(request: Request):
     report = await _report_payload(request)
     return HTMLResponse(render_html(report), headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"})
+
+@app.post("/v1/bytebr/class")
+async def convert_class_to_bytebr(file:UploadFile=File(...)):
+    data=await file.read(64*1024*1024+1)
+    if len(data)>64*1024*1024:raise HTTPException(413,"class artifact too large")
+    try:package=make_bytebr(data,file.filename or "artifact.class")
+    except (ClassFormatError,ValueError) as exc:raise HTTPException(422,str(exc)) from exc
+    return Response(package,media_type="application/vnd.tracezero.bytebr",
+                    headers={"Content-Disposition":'attachment; filename="artifact.ByteBr"'})
+
+@app.post("/v1/bytebr/verify")
+async def verify_bytebr(file:UploadFile=File(...)):
+    data=await file.read(576*1024*1024+1)
+    if len(data)>576*1024*1024:raise HTTPException(413,"ByteBr package too large")
+    try:
+        body,original=decode_bytebr(data)
+    except (ValueError,KeyError,TypeError,zipfile.BadZipFile) as exc:
+        raise HTTPException(422,str(exc)) from exc
+    return {
+        "ok":True,"content_hash":body["integrity"]["content_hash"],
+        "original_sha256":body["original"]["sha256"],"original_size":len(original),
+        "dialect":body.get("dialect"),"type_count":len(body.get("types",[])),
+    }
+
+@app.post("/v1/bytebr/restore")
+async def restore_bytebr(file:UploadFile=File(...)):
+    data=await file.read(576*1024*1024+1)
+    if len(data)>576*1024*1024:raise HTTPException(413,"ByteBr package too large")
+    try:body,original=decode_bytebr(data)
+    except (ValueError,KeyError,TypeError) as exc:raise HTTPException(422,str(exc)) from exc
+    return Response(original,media_type="application/octet-stream",
+                    headers={"Content-Disposition":'attachment; filename="restored-artifact.bin"',
+                             "X-TraceZero-SHA256":body["original"]["sha256"]})
 
 @app.post("/v1/reports/markdown")
 async def create_report_markdown(request: Request):
