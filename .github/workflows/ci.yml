@@ -129,5 +129,7 @@ jobs:
         run: cmake -S parser/jvm -B build-jvm -DTZ_ENABLE_SANITIZERS=ON
       - name: Build JVM parser
         run: cmake --build build-jvm --parallel
+      - name: Compile real Java class fixture
+        run: javac -g -parameters -d build-jvm corpus/hello/Hello.java
       - name: Test JVM parser
         run: ctest --test-dir build-jvm --output-on-failure
