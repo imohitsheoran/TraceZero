@@ -1,5 +1,6 @@
 #include "tz_jvm_class.h"
 #include "tz_reader.h"
+#include "tz_mutf8.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -302,6 +303,15 @@ TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribu
  return TZ_JVM_OK;
 }
 \n
+
+int tz_jvm_cp_utf8_decode(const TzJvmClass *cf,uint16_t index,char *out,
+                          size_t capacity,size_t *out_length,int *is_hex) {
+ const TzJvmCpEntry *entry;
+ if(!cf||!out||!out_length||!is_hex||!cp_index_ok(cf,index,1u))return 0;
+ entry=&cf->constant_pool[index];
+ return tz_mutf8_decode_or_hex(entry->bytes,entry->length,out,capacity,out_length,is_hex);
+}
+
 static int cp_tag_one_of(const TzJvmClass *c,uint16_t i,uint8_t a,uint8_t b) {
  return cp_index_ok(c,i,a)||cp_index_ok(c,i,b);
 }
