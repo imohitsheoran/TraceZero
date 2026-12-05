@@ -286,8 +286,6 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
     cp_utf8_equals(c,a->name_index,"RuntimeInvisibleAnnotations")||
     cp_utf8_equals(c,a->name_index,"RuntimeVisibleParameterAnnotations")||
     cp_utf8_equals(c,a->name_index,"RuntimeInvisibleParameterAnnotations")||
-    cp_utf8_equals(c,a->name_index,"RuntimeVisibleTypeAnnotations")||
-    cp_utf8_equals(c,a->name_index,"RuntimeInvisibleTypeAnnotations")||
     cp_utf8_equals(c,a->name_index,"AnnotationDefault"))
   return c->major_version>=49u&&tz_jvm_validate_annotation_attribute(c,a);
  if(cp_utf8_equals(c,a->name_index,"RuntimeVisibleTypeAnnotations")||
