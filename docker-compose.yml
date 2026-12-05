@@ -17,11 +17,11 @@ services:
     volumes: ["pgdata:/var/lib/postgresql/data"]
   redis:
     image: redis:7-alpine
-volumes:
-  pgdata:
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     ports: ["5173:5173"]
     depends_on: [api]
+volumes:
+  pgdata:
