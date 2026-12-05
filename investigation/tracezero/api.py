@@ -3,7 +3,7 @@ from fastapi.responses import HTMLResponse, Response
 from .crash import parse_stacktrace, parse_hs_err, parse_thread_dump
 from .jvm import parse_class, ClassFormatError
 from .evidence import validate_records
-from .report import build_report, build_tzpkg, render_html, verify_tzpkg
+from .report import build_report, build_tzpkg, render_html, render_markdown, verify_tzpkg
 import hashlib
 import json
 import io
@@ -117,6 +117,11 @@ async def create_report(request: Request):
 async def create_report_html(request: Request):
     report = await _report_payload(request)
     return HTMLResponse(render_html(report), headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"})
+
+@app.post("/v1/reports/markdown")
+async def create_report_markdown(request: Request):
+    report = await _report_payload(request)
+    return Response(render_markdown(report), media_type="text/markdown; charset=utf-8")
 
 @app.post("/v1/reports/package")
 async def create_report_package(request: Request):
