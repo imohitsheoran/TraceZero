@@ -165,6 +165,10 @@ int main(int argc,char **argv){
   uint8_t invokevirtual_ok[]={0xb6,0,6,0x57,0xb1};
   uint8_t invokeinterface_ok[]={0xb9,0,6,1,0,0x57,0xb1};
   uint8_t invoke_view_code[]={0xb8,0,6,0x57,0xb1};
+  uint8_t reserved_opcode[]={0xca};
+  uint8_t invalid_wide[]={0xc4,0x00,0xb1};
+  uint8_t branch_into_operand[]={0xa7,0,1,0xb1};
+  uint8_t truncated_branch[]={0xa7,0};
   memset(cp,0,sizeof(cp));memset(&fake,0,sizeof(fake));
   cp[1].tag=7;cp[1].a=2;
   cp[2].tag=1;cp[2].bytes=owner;cp[2].length=5;
@@ -176,6 +180,15 @@ int main(int argc,char **argv){
   memset(&invoke_view,0,sizeof(invoke_view));invoke_view.max_stack=1;invoke_view.max_locals=1;
   invoke_view.code=invokevirtual_ok;invoke_view.code_length=sizeof(invokevirtual_ok);
   assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_OK);
+  invoke_view.code=reserved_opcode;invoke_view.code_length=sizeof(reserved_opcode);
+  assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_E_STRUCTURE);
+  invoke_view.code=invalid_wide;invoke_view.code_length=sizeof(invalid_wide);
+  assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_E_STRUCTURE);
+  invoke_view.code=branch_into_operand;invoke_view.code_length=sizeof(branch_into_operand);
+  assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_E_STRUCTURE);
+  invoke_view.code=truncated_branch;invoke_view.code_length=sizeof(truncated_branch);
+  assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_E_STRUCTURE);
+  invoke_view.code=invokevirtual_ok;invoke_view.code_length=sizeof(invokevirtual_ok);
   cp[6].tag=11;
   assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_E_STRUCTURE);
   invoke_view.code=invoke_view_code;invoke_view.code_length=sizeof(invoke_view_code);
