@@ -2,13 +2,14 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 static const uint8_t hello[]={
  0xca,0xfe,0xba,0xbe,0,0,0,0x34,0,5,
  7,0,2, 1,0,1,'C', 7,0,4, 1,0,16,'j','a','v','a','/','l','a','n','g','/','O','b','j','e','c','t',
  0x00,0x21,0,1,0,3,0,0,0,0,0,0,0
 };
-int main(void){
+int main(int argc,char **argv){
  TzJvmClass c;uint8_t bad[sizeof(hello)];assert(tz_jvm_parse_class(hello,sizeof(hello),&c)==TZ_JVM_OK);
  assert(c.major_version==52u&&c.constant_pool_count==5u&&c.this_class==1u&&c.super_class==3u);
  assert(c.bytes_consumed==sizeof(hello));tz_jvm_class_free(&c);
@@ -31,5 +32,20 @@ int main(void){
  assert(tz_jvm_validate_descriptor((const uint8_t *)"(IJ[Ljava/lang/String;)V",24u,1));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lbroken",7u,0));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"(V)V",4u,1));
+ if(argc>1){
+  FILE *fp=fopen(argv[1],"rb");long sz;uint8_t *bytes;uint16_t i,j;
+  assert(fp!=NULL);assert(fseek(fp,0,SEEK_END)==0);sz=ftell(fp);assert(sz>0&&sz<64*1024*1024);
+  assert(fseek(fp,0,SEEK_SET)==0);bytes=(uint8_t*)malloc((size_t)sz);assert(bytes!=NULL);
+  assert(fread(bytes,1,(size_t)sz,fp)==(size_t)sz);fclose(fp);
+  assert(tz_jvm_parse_class(bytes,(size_t)sz,&c)==TZ_JVM_OK);
+  assert(c.methods_count>0u);
+  for(i=0;i<c.methods_count;i++)for(j=0;j<c.methods[i].attribute_count;j++){
+   TzJvmAttribute *a=&c.methods[i].attributes[j];
+   if(c.constant_pool[a->name_index].length==4u&&memcmp(c.constant_pool[a->name_index].bytes,"Code",4u)==0){
+    TzJvmCodeView view;assert(tz_jvm_decode_code_attribute(&c,a,&view)==TZ_JVM_OK);
+   }
+  }
+  tz_jvm_class_free(&c);free(bytes);
+ }
  puts("JVM class parser tests passed");return 0;
 }
