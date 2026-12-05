@@ -518,6 +518,22 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
  }
  boundary[v->code_length]=1u;
  if(pc!=v->code_length)ok=0;
+ /* Exception-table ranges and handlers must land on decoded instruction boundaries. */
+ if(ok&&v->exception_count) {
+  size_t off=v->exception_table_offset;
+  uint16_t i;
+  if(!cf->source||off>cf->source_length||
+     (size_t)v->exception_count>(cf->source_length-off)/8u)ok=0;
+  for(i=0;i<v->exception_count&&ok;i++,off+=8u) {
+   uint16_t start=(uint16_t)(((uint16_t)cf->source[off]<<8)|cf->source[off+1u]);
+   uint16_t finish=(uint16_t)(((uint16_t)cf->source[off+2u]<<8)|cf->source[off+3u]);
+   uint16_t handler=(uint16_t)(((uint16_t)cf->source[off+4u]<<8)|cf->source[off+5u]);
+   uint16_t catch_type=(uint16_t)(((uint16_t)cf->source[off+6u]<<8)|cf->source[off+7u]);
+   if(start>=finish||finish>v->code_length||handler>=v->code_length||
+      !boundary[start]||!boundary[finish]||!boundary[handler]||
+      (catch_type&&!cp_index_ok(cf,catch_type,7u)))ok=0;
+  }
+ }
  /* Validate all short and wide branch destinations against instruction boundaries. */
  if(ok){pc=0u;while(pc<v->code_length){uint8_t op=v->code[pc];size_t start=pc;int32_t rel=0;size_t len=1u;
   if(op>=0x99u&&op<=0xa8u){rel=(int16_t)((v->code[pc+1]<<8)|v->code[pc+2]);len=3u;}
