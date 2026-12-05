@@ -134,9 +134,11 @@ int tz_json_key(TzJsonWriter *w, const char *key) {
     frame = &w->stack[w->depth - 1u];
     if (frame->kind != TZ_JSON_OBJECT || frame->expect_value) { w->err = 1; return 0; }
     len = strlen(key);
-    if (len >= sizeof frame->last_key) { w->err = 1; return 0; }
-    cmp = memcmp(key, frame->last_key, len < frame->last_key_len ? len : frame->last_key_len);
-    if (cmp < 0 || (cmp == 0 && len <= frame->last_key_len)) { w->err = 1; return 0; }
+    if (len >= sizeof frame->last_key || !valid_utf8((const uint8_t *)key, len)) { w->err = 1; return 0; }
+    if (!frame->first) {
+        cmp = memcmp(key, frame->last_key, len < frame->last_key_len ? len : frame->last_key_len);
+        if (cmp < 0 || (cmp == 0 && len <= frame->last_key_len)) { w->err = 1; return 0; }
+    }
     if (!frame->first && !ch(w, ',')) return 0;
     if (!write_escaped(w, (const uint8_t *)key, len) || !ch(w, ':')) return 0;
     memcpy(frame->last_key, key, len);
