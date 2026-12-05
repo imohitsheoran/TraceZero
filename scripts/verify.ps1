@@ -1,5 +1,5 @@
 $ErrorActionPreference = "Stop"
-$required = @("py", "cmake", "javac", "corepack", "pnpm")
+$required = @("py", "cmake", "javac", "corepack")
 foreach ($tool in $required) {
   if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "Missing prerequisite: $tool" }
 }
