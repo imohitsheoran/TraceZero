@@ -457,9 +457,9 @@ static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m) 
  return 1;
 }
 
-static TzJvmStatus validate_bytecode_internal(const TzJvmClass *cf,const TzJvmCodeView *view,size_t *error_pc);
+static TzJvmStatus validate_bytecode_internal(const TzJvmClass *cf,const TzJvmCodeView *view,size_t *error_pc,uint32_t *error_detail);
 static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClass *out) {
- Reader r;uint32_t magic;uint16_t i;TzJvmStatus code_status;size_t code_pc=0u;
+ Reader r;uint32_t magic;uint16_t i;TzJvmStatus code_status;size_t code_pc=0u;uint32_t code_detail=0u;
  if(!out||(!data&&length))return TZ_JVM_E_ARGUMENT;
  memset(out,0,sizeof(*out));r=rd_init(data,length);
  magic=rd_u32be(&r);if(r.err)return fail(out,TZ_JVM_E_BOUNDS,&r);
@@ -517,10 +517,10 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
      code_status=fail(out,TZ_JVM_E_STRUCTURE,&r);out->error_member_index=i;
      out->error_stage=1u;out->error_offset=a->data_offset;return code_status;
     }
-    code_status=validate_bytecode_internal(out,&view,&code_pc);
+    code_status=validate_bytecode_internal(out,&view,&code_pc,&code_detail);
     if(code_status!=TZ_JVM_OK) {
      code_status=fail(out,TZ_JVM_E_STRUCTURE,&r);out->error_member_index=i;
-     out->error_stage=2u;out->error_code_start=(size_t)(view.code-out->source);out->error_code_pc=(uint32_t)code_pc;out->error_offset=out->error_code_start+code_pc;
+     out->error_stage=2u;out->error_code_start=(size_t)(view.code-out->source);out->error_code_pc=(uint32_t)code_pc;out->error_detail=code_detail;out->error_offset=out->error_code_start+code_pc;
      return code_status;
     }
    }
@@ -537,13 +537,13 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
 }
 
 TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out) {
- TzJvmStatus status;size_t offset,code_start;uint32_t code_pc;uint16_t member;uint8_t stage;
+ TzJvmStatus status;size_t offset,code_start;uint32_t code_pc,detail;uint16_t member;uint8_t stage;
  if(!out)return TZ_JVM_E_ARGUMENT;
  status=parse_class_inner(data,length,out);
  if(status==TZ_JVM_OK)return status;
- offset=out->error_offset;member=out->error_member_index;stage=out->error_stage;code_start=out->error_code_start;code_pc=out->error_code_pc;
+ offset=out->error_offset;member=out->error_member_index;stage=out->error_stage;code_start=out->error_code_start;code_pc=out->error_code_pc;detail=out->error_detail;
  tz_jvm_class_free(out);
- out->status=status;out->error_offset=offset;out->error_member_index=member;out->error_stage=stage;out->error_code_start=code_start;out->error_code_pc=code_pc;
+ out->status=status;out->error_offset=offset;out->error_member_index=member;out->error_stage=stage;out->error_code_start=code_start;out->error_code_pc=code_pc;out->error_detail=detail;
  return status;
 }
 
@@ -658,9 +658,9 @@ static int validate_local_operands(const TzJvmCodeView *v,uint8_t op,size_t pc) 
  }
  return 1;
 }
-static TzJvmStatus validate_bytecode_internal(const TzJvmClass *cf,const TzJvmCodeView *v,size_t *error_pc) {
+static TzJvmStatus validate_bytecode_internal(const TzJvmClass *cf,const TzJvmCodeView *v,size_t *error_pc,uint32_t *error_detail) {
  uint8_t *boundary; size_t pc=0u,bad_pc=0u; int ok=1;
- if(error_pc)*error_pc=0u;
+ if(error_pc)*error_pc=0u;if(error_detail)*error_detail=0u;
  if(!cf||!v||!v->code||v->code_length==0u||v->code_length>65535u)return TZ_JVM_E_ARGUMENT;
  boundary=(uint8_t*)calloc((size_t)v->code_length+1u,1u);
  if(!boundary)return TZ_JVM_E_LIMIT;
@@ -799,7 +799,7 @@ static TzJvmStatus validate_bytecode_internal(const TzJvmClass *cf,const TzJvmCo
  free(boundary);if(error_pc&&!ok)*error_pc=bad_pc;return ok?TZ_JVM_OK:TZ_JVM_E_STRUCTURE;
 }
 TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v) {
- return validate_bytecode_internal(cf,v,NULL);
+ return validate_bytecode_internal(cf,v,NULL,NULL);
 }
 
 void tz_jvm_class_free(TzJvmClass *c) {
