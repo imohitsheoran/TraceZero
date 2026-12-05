@@ -29,7 +29,7 @@ typedef struct {
  size_t error_offset;
 } TzJvmClass;
 TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out);
-TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribute *attribute,TzJvmCodeView *out);\nvoid tz_jvm_class_free(TzJvmClass *cf);
+int tz_jvm_validate_descriptor(const uint8_t *descriptor,size_t length,int is_method);\nTzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribute *attribute,TzJvmCodeView *out);\nvoid tz_jvm_class_free(TzJvmClass *cf);
 const char *tz_jvm_status_name(TzJvmStatus status);
 #ifdef __cplusplus
 }
