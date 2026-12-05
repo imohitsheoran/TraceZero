@@ -39,6 +39,10 @@ RULES = {
         "exceptions": {"IllegalMonitorStateException"},
         "description": "A monitor operation may have occurred without the required ownership state.",
     },
+    "TZ-ARRAY-STORE-001": {
+        "exceptions": {"ArrayStoreException"},
+        "description": "An array store may have supplied a value incompatible with the array component type.",
+    },
     "TZ-VERIFY-001": {
         "exceptions": {"VerifyError"},
         "description": "JVM bytecode verification rejected a class; class-version and bytecode consistency need inspection.",
@@ -48,7 +52,7 @@ RULES = {
         "description": "Class initialization failed; inspect the linked underlying exception for the triggering operation.",
     },
     "TZ-LINKAGE-001": {
-        "exceptions": {"LinkageError"},
+        "exceptions": {"LinkageError", "NoSuchMethodError", "NoSuchFieldError", "AbstractMethodError", "IncompatibleClassChangeError", "BootstrapMethodError"},
         "description": "Runtime linkage failed; binary compatibility, duplicate classes, or loader constraints may be involved.",
     },
 }
