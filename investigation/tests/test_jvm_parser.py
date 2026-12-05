@@ -17,6 +17,7 @@ def _class_with_code(code_payload: bytes) -> bytes:
     class_body = (
         b"\x00\x21\x00\x01\x00\x00"
         b"\x00\x00"
+        b"\x00\x00"
         b"\x00\x01"
         b"\x00\x01\x00\x03\x00\x04\x00\x01"
         b"\x00\x05" + struct.pack(">I", len(code_payload)) + code_payload
