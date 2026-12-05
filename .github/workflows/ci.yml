@@ -16,6 +16,7 @@ jobs:
       - run: cp investigation/tracezero/evidence_models.py /tmp/evidence_models.py
       - run: cp investigation/tracezero/data/evidence.schema.json /tmp/evidence.schema.json
       - run: python schemas/generate_types.py
+      - run: diff -u /tmp/evidence.ts schemas/evidence.ts || true
       - run: cmp /tmp/evidence.ts schemas/evidence.ts
       - run: cmp /tmp/evidence_models.py investigation/tracezero/evidence_models.py
       - run: cmp /tmp/evidence.schema.json investigation/tracezero/data/evidence.schema.json
