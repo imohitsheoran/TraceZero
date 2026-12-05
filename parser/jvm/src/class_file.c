@@ -522,9 +522,8 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
  if(ok&&v->exception_count) {
   size_t off=v->exception_table_offset;
   uint16_t i;
-  if(!cf->source||off>cf->source_length||cf->source_length-off<2u||
-     (size_t)v->exception_count>(cf->source_length-off-2u)/8u)ok=0;
-  else off+=2u; /* Skip exception_table_length already decoded by Code view. */
+  if(!cf->source||off>cf->source_length||
+     (size_t)v->exception_count>(cf->source_length-off)/8u)ok=0;
   for(i=0;i<v->exception_count&&ok;i++,off+=8u) {
    uint16_t start=(uint16_t)(((uint16_t)cf->source[off]<<8)|cf->source[off+1u]);
    uint16_t finish=(uint16_t)(((uint16_t)cf->source[off+2u]<<8)|cf->source[off+3u]);
