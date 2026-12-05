@@ -33,6 +33,11 @@ int main(int argc,char **argv){
    TzJvmCodeView switch_view=view;switch_view.code=switch_code;switch_view.code_length=sizeof(switch_code);
    assert(tz_jvm_validate_bytecode(&fake,&switch_view)==TZ_JVM_OK);
    switch_code[2]=1;assert(tz_jvm_validate_bytecode(&fake,&switch_view)==TZ_JVM_E_STRUCTURE);
+   {
+    uint8_t multi_switch[]={0x03,0xaa,0,0,0,0,0,23,0,0,0,0,0,0,0,1,0,0,0,23,0,0,0,23,0xb1};
+    switch_view.code=multi_switch;switch_view.code_length=sizeof(multi_switch);
+    assert(tz_jvm_validate_bytecode(&fake,&switch_view)==TZ_JVM_OK);
+   }
   }
   attr.length--;
   assert(tz_jvm_decode_code_attribute(&fake,&attr,&view)==TZ_JVM_E_STRUCTURE);
