@@ -79,10 +79,11 @@ def parse_hs_err(text:str,artifact:bytes|None=None)->dict:
     signal={"name":crash_header.group(1),"code":crash_header.group(2)} if crash_header else None
     pid=int(crash_header.group(3)) if crash_header else None
     tid=crash_header.group(4) if crash_header else None
+    current_line=next((line for line in text.splitlines() if line.startswith("Current thread (")),None)
     current_raw=one(r"^Current thread \(([^)]*)\):")
     current_name=None
-    if current_raw:
-        named=re.search(r'JavaThread "([^"]+)"',current_raw)
+    if current_line:
+        named=re.search(r'JavaThread "([^"]+)"',current_line)
         current_name=named.group(1) if named else None
     threads=[{"raw":m.group(1)} for m in re.finditer(r"^Current thread \(([^)]*)\):",text,re.MULTILINE)]
     def section(name):
