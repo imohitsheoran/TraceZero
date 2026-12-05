@@ -26,12 +26,14 @@ export default function App() {
     setBusy(true); setError(''); setReport(null);
     try {
       if (file.size > MAX_BYTES) throw new Error('64 MiB artifact limit exceeded.');
-      const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+      const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+      const prefix = new TextDecoder().decode(header.slice(0, 9));
       const extension = file.name.toLowerCase().split('.').pop() ?? '';
-      const artifactKind = header.length >= 4 && header[0] === 0xca && header[1] === 0xfe && header[2] === 0xba && header[3] === 0xbe
-        ? 'Java class file' : header.length >= 4 && header[0] === 0x50 && header[1] === 0x4b
-          ? 'ZIP / JAR archive' : ['txt', 'log', 'dump', 'out', 'err'].includes(extension)
-            ? 'JVM diagnostic artifact' : 'Unknown artifact';
+      const artifactKind = prefix === 'BYTEBR/1\\n' ? 'ByteBr package'
+        : header.length >= 4 && header[0] === 0xca && header[1] === 0xfe && header[2] === 0xba && header[3] === 0xbe
+          ? 'Java class file' : header.length >= 4 && header[0] === 0x50 && header[1] === 0x4b
+            ? 'ZIP / JAR archive' : ['txt', 'log', 'dump', 'out', 'err', 'hs_err'].includes(extension)
+              ? 'JVM diagnostic artifact' : 'Unknown artifact';
       const digest = await sha256(file);
       let facts: EvidenceReport['evidence'] = [{
         id: `obs-${digest.slice(0, 12)}`, kind: 'observation',
@@ -39,9 +41,9 @@ export default function App() {
         verified: false, provenance: { artifact_sha256: digest, offset: '0x0' }
       }];
       let status = 'Header check only';
-      if (API_BASE && ['Java class file', 'ZIP / JAR archive', 'JVM diagnostic artifact'].includes(artifactKind)) {
+      if (API_BASE && ['Java class file', 'ZIP / JAR archive', 'JVM diagnostic artifact', 'ByteBr package'].includes(artifactKind)) {
         const body = new FormData(); body.append('file', file);
-        const endpoint = artifactKind === 'Java class file' ? '/v1/inspect/class' : artifactKind === 'ZIP / JAR archive' ? '/v1/inspect/jar' : '/v1/inspect/stacktrace';
+        const endpoint = artifactKind === 'Java class file' ? '/v1/inspect/class' : artifactKind === 'ZIP / JAR archive' ? '/v1/inspect/jar' : artifactKind === 'ByteBr package' ? '/v1/bytebr/verify' : '/v1/inspect/stacktrace';
         const response = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', body, credentials: 'include' });
         if (!response.ok) throw new Error(`Parser API returned HTTP ${response.status}`);
         const parsed = await response.json();
@@ -49,6 +51,11 @@ export default function App() {
           facts = [{ id: `parser-${digest.slice(0, 12)}`, kind: 'observation',
             claim: `Parser accepted class ${String(parsed.class?.name ?? '(unnamed)')} and returned structural facts`,
             source: 'parser', verified: true, provenance: { artifact_sha256: digest, offset: '0x0' } }];
+        } else if (artifactKind === 'ByteBr package') {
+          facts = [{ id: `bytebr-${digest.slice(0, 12)}`, kind: 'integrity_verification',
+            claim: `ByteBr verified: original SHA-256 ${String(parsed.original_sha256 ?? 'unavailable')}, ${String(parsed.original_size ?? 0)} bytes`,
+            source: 'bytebr-verifier', verified: parsed.ok === true,
+            provenance: { artifact_sha256: digest, offset: '0x0' } }];
         } else if (artifactKind === 'ZIP / JAR archive') {
           facts = (parsed.entries ?? []).map((entry: { path?: string; kind?: string; sha256?: string; class_name?: string; class_version?: number; method_count?: number; field_count?: number; parse_error?: string }, index: number) => ({
             id: `jar-entry-${index + 1}-${digest.slice(0, 8)}`,
@@ -155,7 +162,7 @@ export default function App() {
         {active === 'upload' && <><div className="page-heading"><div><span className="eyebrow">START HERE</span><h1>New investigation</h1><p>Add an artifact to begin a traceable inspection.</p></div></div>
           <section className="panel upload-panel"><h2>Upload artifact</h2><p>Supported inputs: Java .class, .jar, stack traces, JVM crash logs and text diagnostics. Maximum 64 MiB.</p>
             <label className={dragging ? 'drop-zone dragging' : 'drop-zone'} onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={e => { e.preventDefault(); setDragging(false); chooseFile(e.dataTransfer.files[0]); }}>
-              <input type="file" accept=".class,.jar,.txt,.log,.hs_err,.dump" onChange={e => chooseFile(e.target.files?.[0])} />
+              <input type="file" accept=".class,.jar,.ByteBr,.bytebr,.txt,.log,.hs_err,.dump" onChange={e => chooseFile(e.target.files?.[0])} />
               <span className="upload-icon">↑</span><b>Drop an artifact here</b><span>or browse files on your device</span><small>Files stay in this browser unless an API endpoint is configured.</small>
             </label>
             {file && <div className="selected-file"><span className="file-icon">⌁</span><div><b>{file.name}</b><small>{(file.size / 1024).toFixed(1)} KB</small></div><button className="text-button" onClick={() => setFile(null)}>Remove</button></div>}
