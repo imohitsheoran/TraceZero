@@ -11,6 +11,9 @@ Status: **IN PROGRESS — structural parser, descriptor checks, Code structure a
 - [x] Attribute payload byte offsets and lengths retained without interpreting unknown payloads.\n- [x] Structured Code-attribute header/code/exception/nested-attribute boundary decoder with exception range and catch-type checks.
 - [x] Validate Code attributes during class parsing; reject missing/duplicate Code on concrete/abstract/native methods as applicable.
 - [x] Initial bytecode instruction-length, constant-pool operand, branch-boundary and switch-target validation.
+- [x] Structural checks for common class/member attributes: ConstantValue, Signature, SourceFile, Exceptions, InnerClasses, EnclosingMethod, NestHost/NestMembers, PermittedSubclasses, BootstrapMethods, line/local-variable tables and MethodParameters.
+- [x] Structural validation of recognized Code nested attributes.
+- [x] Public Modified UTF-8 constant-pool decode API reusing the shared core decoder with malformed-byte hex fallback.
 - [x] Reject non-zero switch padding and empty Code bodies.
 - [x] Guard partial-allocation cleanup when member parsing fails.
 - [x] Bounded Reader used for every read; malformed/truncated data and trailing bytes rejected.
@@ -21,7 +24,7 @@ Status: **IN PROGRESS — structural parser, descriptor checks, Code structure a
 - [ ] Obtain a green sanitizer CI run for the latest parser commit; earlier runs are still queued/in progress.
 - [ ] Decode and validate signatures, annotations, StackMapTable, Exceptions, line/local-variable tables, BootstrapMethods, records, nest/inner/enclosing metadata, modules and permitted-subclass attributes.
 - [ ] Decode bytecode instructions, validate operand widths/branch targets/switch padding and resolve constant-pool operands.
-- [ ] Add strict Modified UTF-8 semantic decoding while preserving malformed bytes and provenance.
+- [ ] Connect decoded Modified UTF-8 values and malformed-byte provenance into the ByteBr writer.
 - [ ] Add malformed-input, overflow, deep-attribute, CP-reference and bytecode regression tests.
 - [ ] Differential checks against `javap -v` on generated fixtures.
 - [ ] Run corpus checks against at least 10,000 JDK class files and long-duration fuzzing.
