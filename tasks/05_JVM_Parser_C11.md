@@ -19,6 +19,7 @@ Status: **IN PROGRESS — structural parser, descriptor checks, Code structure a
 - [x] Bounded Reader used for every read; malformed/truncated data and trailing bytes rejected.
 - [x] CMake build and initial regression test for a minimal class, bad magic, and truncation.
 - [x] GitHub Actions JVM parser job with ASan/UBSan enabled.
+- [x] Dedicated JVM class-file libFuzzer harness and nightly fuzz workflow target added; 15-minute JVM fuzz acceptance run is pending.
 
 ## Remaining acceptance gates
 - [ ] Obtain a green sanitizer CI run for the latest parser commit; earlier runs are still queued/in progress.
