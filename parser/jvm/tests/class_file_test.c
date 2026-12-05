@@ -136,6 +136,30 @@ int main(int argc,char **argv){
   assert(tz_jvm_validate_annotation_attribute(&cf,&a)==1);
  }
  {
+  static const uint8_t component_name[]="component",int_desc[]="I",void_desc[]="V";
+  static const uint8_t record_name[]="Record",module_attr_name[]="Module",module_name[]="module-info";
+  uint8_t record_good[]={0,1,0,1,0,2,0,0};
+  uint8_t module_good[]={0,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
+  TzJvmCpEntry cp[7];TzJvmClass cf;TzJvmAttribute a;
+  memset(cp,0,sizeof(cp));memset(&cf,0,sizeof(cf));memset(&a,0,sizeof(a));
+  cp[1].tag=1;cp[1].bytes=component_name;cp[1].length=(uint16_t)(sizeof(component_name)-1u);
+  cp[2].tag=1;cp[2].bytes=int_desc;cp[2].length=1;
+  cp[3].tag=1;cp[3].bytes=record_name;cp[3].length=(uint16_t)(sizeof(record_name)-1u);
+  cp[4].tag=1;cp[4].bytes=module_attr_name;cp[4].length=(uint16_t)(sizeof(module_attr_name)-1u);
+  cp[5].tag=19;cp[5].a=6;
+  cp[6].tag=1;cp[6].bytes=module_name;cp[6].length=(uint16_t)(sizeof(module_name)-1u);
+  cf.constant_pool=cp;cf.constant_pool_count=7;cf.source=record_good;cf.source_length=sizeof(record_good);
+  a.name_index=3;a.length=sizeof(record_good);
+  assert(tz_jvm_validate_attribute(&cf,&a)==1);
+  cp[2].bytes=void_desc;cp[2].length=1;
+  assert(tz_jvm_validate_attribute(&cf,&a)==0);
+  cp[2].bytes=int_desc;
+  cf.source=module_good;cf.source_length=sizeof(module_good);a.name_index=4;a.length=sizeof(module_good);
+  assert(tz_jvm_validate_attribute(&cf,&a)==1);
+  module_good[1]=0;
+  assert(tz_jvm_validate_attribute(&cf,&a)==0);
+ }
+ {
   TzJvmCpEntry cp[7];TzJvmClass fake;TzJvmCodeView invoke_view;
   static const uint8_t owner[]="Owner",method[]="m",descriptor[]="()V";
   uint8_t invokevirtual_ok[]={0xb6,0,6,0x57,0xb1};
