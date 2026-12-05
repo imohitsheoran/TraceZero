@@ -15,6 +15,6 @@ Status is evidence-based. A task is not complete until all its acceptance criter
 | P09 Finder | Partial | Class/method/line mapping and conservative exception-opcode hints | Multi-release jars, lambda mapping, >=90% method / >=80% opcode ground-truth metrics |
 | P10 Analyzer | Partial | Rule-based low-confidence NPE/bounds/arithmetic/cast/stack/OOM candidates | CFG/dataflow/callers, positive/negative metrics, >=75% top-3 benchmark |
 
-Local working-copy verification: Python tests 17/17 pass; C sanitizer tests 4/4 pass; corpus build produces 100 class files (20 sources x 4 Java targets). GitHub Actions has been triggered, but its latest jobs are still queued; no remote green result is claimed. These checks do not satisfy long-duration fuzzing, large JDK corpus, or accuracy gates.
+Local working-copy verification: Python tests 17/17 pass; C sanitizer tests 4/4 pass; corpus build produces 80 class files (20 sources x 4 Java targets). GitHub Actions has been triggered, but its latest jobs are still queued; no remote green result is claimed. These checks do not satisfy long-duration fuzzing, large JDK corpus, or accuracy gates.
 
 Phase 1 excludes native ELF/PE, .NET, DEX, Mach-O, LLM/Transformer, and dynamic reproduction.
