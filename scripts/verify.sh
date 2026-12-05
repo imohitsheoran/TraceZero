@@ -16,6 +16,6 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 corepack prepare pnpm@9.15.0 --activate
 cd frontend
-pnpm install --no-frozen-lockfile
-pnpm build
-pnpm lint
+corepack pnpm install --no-frozen-lockfile
+corepack pnpm build
+corepack pnpm lint
