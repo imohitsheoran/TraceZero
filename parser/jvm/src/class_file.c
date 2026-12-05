@@ -278,8 +278,10 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
   return attr_payload_u2_index(c,a,0u);
  if(cp_utf8_equals(c,a->name_index,"Signature")||cp_utf8_equals(c,a->name_index,"SourceFile"))
   return attr_payload_u2_index(c,a,1u);
- if(cp_utf8_equals(c,a->name_index,"NestHost")||cp_utf8_equals(c,a->name_index,"ModuleMainClass"))
-  return attr_payload_u2_index(c,a,7u);
+ if(cp_utf8_equals(c,a->name_index,"NestHost"))
+  return c->major_version>=55u&&attr_payload_u2_index(c,a,7u);
+ if(cp_utf8_equals(c,a->name_index,"ModuleMainClass"))
+  return c->major_version>=53u&&attr_payload_u2_index(c,a,7u);
  if(cp_utf8_equals(c,a->name_index,"RuntimeVisibleAnnotations")||
     cp_utf8_equals(c,a->name_index,"RuntimeInvisibleAnnotations")||
     cp_utf8_equals(c,a->name_index,"RuntimeVisibleParameterAnnotations")||
@@ -287,18 +289,23 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
     cp_utf8_equals(c,a->name_index,"RuntimeVisibleTypeAnnotations")||
     cp_utf8_equals(c,a->name_index,"RuntimeInvisibleTypeAnnotations")||
     cp_utf8_equals(c,a->name_index,"AnnotationDefault"))
-  return tz_jvm_validate_annotation_attribute(c,a);
- if(cp_utf8_equals(c,a->name_index,"Record"))return validate_record_attribute(c,a);
+  return c->major_version>=49u&&tz_jvm_validate_annotation_attribute(c,a);
+ if(cp_utf8_equals(c,a->name_index,"RuntimeVisibleTypeAnnotations")||
+    cp_utf8_equals(c,a->name_index,"RuntimeInvisibleTypeAnnotations"))
+  return c->major_version>=52u&&tz_jvm_validate_annotation_attribute(c,a);
+ if(cp_utf8_equals(c,a->name_index,"Record"))return c->major_version>=60u&&validate_record_attribute(c,a);
  if(cp_utf8_equals(c,a->name_index,"Module")||
     cp_utf8_equals(c,a->name_index,"ModulePackages")||
     cp_utf8_equals(c,a->name_index,"ModuleTarget")||
     cp_utf8_equals(c,a->name_index,"ModuleResolution")||
     cp_utf8_equals(c,a->name_index,"ModuleHashes"))
-  return validate_module_attribute(c,a);
+  return c->major_version>=53u&&validate_module_attribute(c,a);
  r=rd_init(c->source+a->data_offset,a->length);
  if(cp_utf8_equals(c,a->name_index,"Exceptions")||
     cp_utf8_equals(c,a->name_index,"NestMembers")||
     cp_utf8_equals(c,a->name_index,"PermittedSubclasses")) {
+  if(cp_utf8_equals(c,a->name_index,"NestMembers")&&c->major_version<55u)return 0;
+  if(cp_utf8_equals(c,a->name_index,"PermittedSubclasses")&&c->major_version<61u)return 0;
   n=rd_u16be(&r);
   for(i=0;i<n;i++){x=rd_u16be(&r);if(!cp_index_ok(c,x,7u))return 0;}
   return !r.err&&r.pos==r.len;
@@ -314,6 +321,7 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
   return !r.err&&r.pos==r.len&&cp_index_ok(c,x,7u)&&(y==0u||cp_index_ok(c,y,12u));
  }
  if(cp_utf8_equals(c,a->name_index,"BootstrapMethods")) {
+  if(c->major_version<51u)return 0;
   n=rd_u16be(&r);
   for(i=0;i<n;i++){uint16_t j,count=rd_u16be(&r);x=rd_u16be(&r);
    if(!cp_index_ok(c,x,15u))return 0;
@@ -336,7 +344,9 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
     cp_utf8_equals(c,a->name_index,"SourceDebugExtension"))
   return cp_utf8_equals(c,a->name_index,"SourceDebugExtension")?1:a->length==0u;
  if(cp_utf8_equals(c,a->name_index,"MethodParameters")) {
-  uint8_t count=rd_u1(&r);
+  uint8_t count;
+  if(c->major_version<52u)return 0;
+  count=rd_u1(&r);
   for(i=0;i<count;i++){x=rd_u16be(&r);(void)rd_u16be(&r);if(x&&!cp_index_ok(c,x,1u))return 0;}
   return !r.err&&r.pos==r.len;
  }
@@ -546,7 +556,7 @@ TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribu
   if(!cp_index_ok(cf,nested.name_index,1u)||length>r.len-r.pos||
      !validate_fixed_attribute(cf,&nested))return TZ_JVM_E_STRUCTURE;
   if(cp_utf8_equals(cf,nested.name_index,"StackMapTable")&&
-     !tz_jvm_validate_stack_map_table(cf,&nested,out))return TZ_JVM_E_STRUCTURE;
+     (cf->major_version<50u||!tz_jvm_validate_stack_map_table(cf,&nested,out)))return TZ_JVM_E_STRUCTURE;
   (void)rd_bytes(&r,length);
  }
  end=r.pos;
