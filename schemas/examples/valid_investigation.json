@@ -1,0 +1,19 @@
+{
+  "record_type": "investigation",
+  "schema_version": "1.0.0",
+  "id": "inv_demo",
+  "inputs": [
+    {
+      "name": "Hello.class",
+      "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ],
+  "module_versions": {
+    "jvm-parser": "0.1.0",
+    "finder": "0.1.0"
+  },
+  "status": "completed",
+  "started_at": "2026-12-05T00:00:00Z",
+  "ended_at": "2026-12-05T00:00:01Z",
+  "limitations": []
+}
