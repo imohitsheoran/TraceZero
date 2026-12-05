@@ -10,7 +10,8 @@ int main(void) {
     assert(!r.err);
     Reader le = rd_init(b, sizeof b);
     assert(rd_u16le(&le) == 0x2301u);
-    assert(rd_u32le(&le) == 0x67452301u);
+    Reader le32 = rd_init(b, sizeof b);
+    assert(rd_u32le(&le32) == 0x67452301u);
     Reader sub_parent = rd_init(b, sizeof b);
     Reader child = rd_sub(&sub_parent, 2u);
     assert(rd_u16be(&child) == 0x0123u);
