@@ -1,15 +1,15 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools==75.6.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "tracezero"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["jsonschema>=4.22,<5", "fastapi>=0.115,<1", "uvicorn>=0.30,<1", "python-multipart>=0.0.18,<1"]
+dependencies = ["jsonschema==4.22.0", "fastapi==0.115.0", "uvicorn==0.30.6", "python-multipart==0.0.18"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.3,<9", "ruff>=0.8,<1", "httpx>=0.27,<1"]
+dev = ["pytest==8.3.3", "ruff==0.8.0", "httpx==0.27.2"]
 
 [project.scripts]
 tz-validate = "tracezero.evidence:main"
