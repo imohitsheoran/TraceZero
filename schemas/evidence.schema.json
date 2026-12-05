@@ -164,6 +164,7 @@
         "module_versions",
         "status",
         "started_at",
+        "ended_at",
         "limitations"
       ],
       "properties": {
