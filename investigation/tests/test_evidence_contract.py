@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
-from tracezero.evidence import canonical_json, load_schema, validate_record, validate_records
+from tracezero.evidence import canonical_hash_payload, canonical_json, load_schema, validate_record, validate_records
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "schemas" / "examples"
@@ -63,4 +63,5 @@ def test_minor_version_ignores_unknown_fields_but_major_is_rejected():
 def test_canonical_serialization_is_stable_and_utf8():
     record = read("valid_parser.json")
     assert canonical_json(record) == canonical_json(dict(reversed(list(record.items()))))
+    assert canonical_hash_payload(record) == canonical_hash_payload({**record, "created_at": "2027-01-01T00:00:00Z"})
     assert "CAFEBABE".encode() in canonical_json(record)
