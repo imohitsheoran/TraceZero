@@ -77,12 +77,64 @@ def parse_hs_err(text:str,artifact:bytes|None=None)->dict:
     return {"artifact_sha256":hashlib.sha256(raw).hexdigest(),"kind":"hs_err_pid","exceptions":[],"thread":{"entries":threads},"jvm":{"version":jvm,"vm":vm},"problematic_frame":problem,"warnings":[] if problem else ["problematic frame not found"]}
 
 def parse_thread_dump(text:str,artifact:bytes|None=None)->dict:
-    raw=artifact if artifact is not None else text.encode(); threads=[]; current=None
+    raw=artifact if artifact is not None else text.encode()
+    threads=[]; current=None; deadlock_lines=[]; in_deadlock=False
+    header_re=re.compile(r'^"(?P<name>.*)"\\s+#(?P<number>\\d+)\\s+(?P<attrs>.*)$')
+    lock_re=re.compile(r'^\\s*-\\s+(?P<kind>waiting to lock|waiting on|parking to wait for|locked|waiting to re-lock in wait)\\s+<(?P<id>[^>]+)>(?:\\s+\\((?P<owner>[^)]*)\\))?')
     for line in text.splitlines():
-        if line.startswith('"') and 'prio=' in line:current={"header":line,"frames":[]}; threads.append(current)
-        elif current and line.lstrip().startswith("at "):current["frames"].append(line.strip()[3:])
-        elif current and "java.lang.Thread.State:" in line:current["state"]=line.split(":",1)[1].strip()
-    return {"artifact_sha256":hashlib.sha256(raw).hexdigest(),"kind":"java_thread_dump","threads":threads,"warnings":[]}
+        if "Java-level deadlock" in line or "Found one Java-level deadlock" in line:
+            in_deadlock=True
+        if in_deadlock:
+            deadlock_lines.append(line)
+        match=header_re.match(line)
+        if match:
+            attrs=match.group("attrs")
+            def attr(name):
+                found=re.search(r"(?:^|\\s)"+re.escape(name)+r"=(\\S+)",attrs)
+                return found.group(1) if found else None
+            current={
+                "name":match.group("name"),"number":int(match.group("number")),
+                "daemon":bool(re.search(r"(?:^|\\s)daemon(?:\\s|$)",attrs)),
+                "priority":int(attr("prio")) if (attr("prio") or "").isdigit() else None,
+                "os_priority":int(attr("os_prio")) if (attr("os_prio") or "").isdigit() else None,
+                "tid":attr("tid"),"nid":attr("nid"),"header":line,
+                "state":None,"frames":[],"parsed_frames":[],"locks":[],
+            }
+            threads.append(current)
+            continue
+        if current is None:
+            continue
+        stripped=line.strip()
+        if stripped.startswith("java.lang.Thread.State:"):
+            current["state"]=stripped.split(":",1)[1].strip()
+            continue
+        if stripped.startswith("at "):
+            frame_text=stripped[3:]
+            current["frames"].append(frame_text)
+            parsed=FRAME.match("    at "+frame_text)
+            if parsed:
+                source=parsed.group("source")
+                location=None; line_no=None
+                if source not in ("Native Method","Unknown Source",""):
+                    found=re.match(r"^(.*?)(?::(\\d+))?$",source)
+                    location=found.group(1)
+                    line_no=int(found.group(2)) if found.group(2) else None
+                current["parsed_frames"].append({
+                    "class":parsed.group("class"),"method":parsed.group("method"),
+                    "file":location,"line":line_no,"native":source=="Native Method",
+                })
+            continue
+        lock=lock_re.match(line)
+        if lock:
+            current["locks"].append({
+                "kind":lock.group("kind"),"id":lock.group("id"),"owner":lock.group("owner"),
+            })
+    return {
+        "artifact_sha256":hashlib.sha256(raw).hexdigest(),"kind":"java_thread_dump",
+        "threads":threads,"deadlock_detected":bool(deadlock_lines),
+        "deadlock_report":"\\n".join(deadlock_lines) if deadlock_lines else None,
+        "warnings":[] if threads else ["no JVM thread headers recognized"],
+    }
 
 def parse_crash_file(path:Path)->dict:
     data=path.read_bytes()
