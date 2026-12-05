@@ -128,12 +128,12 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
  Reader r;uint16_t n,i,x,y,z;uint32_t len;
  if(!cp_index_ok(c,a->name_index,1u)||a->data_offset>c->source_length||
     a->length>c->source_length-a->data_offset)return 0;
- if(cp_utf8_equals(c,a->name_index,"ConstantValue")||
-    cp_utf8_equals(c,a->name_index,"Signature")||
-    cp_utf8_equals(c,a->name_index,"SourceFile")||
-    cp_utf8_equals(c,a->name_index,"NestHost")||
-    cp_utf8_equals(c,a->name_index,"ModuleMainClass"))
-  return attr_payload_u2_index(c,a,cp_utf8_equals(c,a->name_index,"ConstantValue")?0u:7u);
+ if(cp_utf8_equals(c,a->name_index,"ConstantValue"))
+  return attr_payload_u2_index(c,a,0u);
+ if(cp_utf8_equals(c,a->name_index,"Signature")||cp_utf8_equals(c,a->name_index,"SourceFile"))
+  return attr_payload_u2_index(c,a,1u);
+ if(cp_utf8_equals(c,a->name_index,"NestHost")||cp_utf8_equals(c,a->name_index,"ModuleMainClass"))
+  return attr_payload_u2_index(c,a,7u);
  r=rd_init(c->source+a->data_offset,a->length);
  if(cp_utf8_equals(c,a->name_index,"Exceptions")||
     cp_utf8_equals(c,a->name_index,"NestMembers")||
