@@ -43,8 +43,10 @@ jobs:
       - name: Download source snapshot
         working-directory: .
         run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/main" | tar -xz --strip-components=1
+      - uses: pnpm/action-setup@v4
+        with: {version: 9.15.0}
       - uses: actions/setup-node@v4
-        with: {node-version: '22'}
-      - run: npm install --no-audit --no-fund
-      - run: npm run build
-      - run: npm run lint
+        with: {node-version: '22', cache: 'pnpm', cache-dependency-path: 'frontend/pnpm-lock.yaml'}
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm build
+      - run: pnpm lint
