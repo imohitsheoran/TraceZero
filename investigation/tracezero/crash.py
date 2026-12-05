@@ -72,9 +72,40 @@ def parse_hs_err(text:str,artifact:bytes|None=None)->dict:
     raw=artifact if artifact is not None else text.encode()
     def one(pattern):
         m=re.search(pattern,text,re.MULTILINE); return m.group(1).strip() if m else None
-    problem=one(r"^#\s+Problematic frame:\s*(.*)$"); jvm=one(r"^#\s+JRE version:\s*(.*)$"); vm=one(r"^#\s+Java VM:\s*(.*)$")
-    threads=[{"raw":m.group(1)} for m in re.finditer(r"^Current thread \(([^)]*)\):",text,re.MULTILINE)]
-    return {"artifact_sha256":hashlib.sha256(raw).hexdigest(),"kind":"hs_err_pid","exceptions":[],"thread":{"entries":threads},"jvm":{"version":jvm,"vm":vm},"problematic_frame":problem,"warnings":[] if problem else ["problematic frame not found"]}
+    problem=one(r"^#\\s+Problematic frame:\\s*(.*)$")
+    jvm=one(r"^#\\s+JRE version:\\s*(.*)$")
+    vm=one(r"^#\\s+Java VM:\\s*(.*)$")
+    crash_header=re.search(r"^#\\s+(SIG[A-Z0-9]+)\\s+\\(([^)]*)\\).*?pid=(\\d+),\\s*tid=(\\d+)",text,re.MULTILINE)
+    signal={"name":crash_header.group(1),"code":crash_header.group(2)} if crash_header else None
+    pid=int(crash_header.group(3)) if crash_header else None
+    tid=crash_header.group(4) if crash_header else None
+    current_raw=one(r"^Current thread \\(([^)]*)\\):")
+    current_name=None
+    if current_raw:
+        named=re.search(r'JavaThread "([^"]+)"',current_raw)
+        current_name=named.group(1) if named else None
+    threads=[{"raw":m.group(1)} for m in re.finditer(r"^Current thread \\(([^)]*)\\):",text,re.MULTILINE)]
+    def section(name):
+        match=re.search(r"^"+re.escape(name)+r":\\s*$",text,re.MULTILINE)
+        if not match:return []
+        tail=text[match.end():]
+        lines=[]
+        for line in tail.splitlines():
+            if not line.strip():
+                if lines:break
+                continue
+            if re.match(r"^[A-Z][A-Za-z /_-]+:\\s*$",line):break
+            lines.append(line.strip())
+        return lines
+    native_frames=section("Native frames")
+    java_frames=section("Java frames")
+    return {
+        "artifact_sha256":hashlib.sha256(raw).hexdigest(),"kind":"hs_err_pid",
+        "exceptions":[],"thread":{"entries":threads,"current_name":current_name,"current_raw":current_raw},
+        "jvm":{"version":jvm,"vm":vm},"signal":signal,"pid":pid,"tid":tid,
+        "problematic_frame":problem,"native_frames":native_frames,"java_frames":java_frames,
+        "warnings":[] if problem else ["problematic frame not found"],
+    }
 
 def parse_thread_dump(text:str,artifact:bytes|None=None)->dict:
     raw=artifact if artifact is not None else text.encode()
