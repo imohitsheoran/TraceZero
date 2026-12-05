@@ -27,5 +27,9 @@ int main(void){
   attr.length--;
   assert(tz_jvm_decode_code_attribute(&fake,&attr,&view)==TZ_JVM_E_STRUCTURE);
  }
+ assert(tz_jvm_validate_descriptor((const uint8_t *)"Ljava/lang/String;",18u,0));
+ assert(tz_jvm_validate_descriptor((const uint8_t *)"(IJ[Ljava/lang/String;)V",24u,1));
+ assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lbroken",7u,0));
+ assert(!tz_jvm_validate_descriptor((const uint8_t *)"(V)V",4u,1));
  puts("JVM class parser tests passed");return 0;
 }
