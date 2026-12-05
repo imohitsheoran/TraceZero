@@ -1,0 +1,23 @@
+{
+  "schema_version": "2.0.0",
+  "id": "ev_future_major",
+  "investigation_id": "inv_demo",
+  "kind": "observation",
+  "claim": "Class file magic is CAFEBABE",
+  "source": "parser",
+  "module": {
+    "name": "jvm-parser",
+    "version": "0.1.0"
+  },
+  "provenance": {
+    "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "offset": "0x0",
+    "length": 4
+  },
+  "confidence": "high",
+  "confidence_reason": "Four header bytes match the JVM class-file magic",
+  "supports": [],
+  "contradicts": [],
+  "limitations": [],
+  "created_at": "2026-12-05T00:00:00Z"
+}
