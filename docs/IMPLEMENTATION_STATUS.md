@@ -1,16 +1,20 @@
 # P01-P10 implementation status
 
+Status is evidence-based. A task is not complete until all its acceptance criteria pass in CI.
+
 | Task | Status | Verified implementation | Remaining acceptance gates |
 |---|---|---|---|
-| P01 Foundation | Partial | Monorepo, CI, Python/CMake, Docker/React scaffolds, 20 Java source fixtures | Fresh-machine 15-minute proof; complete dependency/security scans |
-| P02 Evidence | Partial | Draft 2020-12 schema, CLI validator, TypeScript model generator | 10 valid/invalid fixtures, generated-model CI verification |
-| P03 ByteBr | Partial | Java ByteBr spec/schema, fixed footer, canonical hash and blob round-trip | Full schema examples, all required fields/attributes and version compatibility |
-| P04 C core | Partial | Bounds-checked Reader, arena, vector, SHA-256, MUTF-8; ASan/UBSan tests | strbuf/hashmap/diagnostics/canonical JSON, 100+ test cases, fuzz runtime |
-| P05 JVM parser | Partial | Constant pool, class/field/method parsing, Code and common attributes, bytecode decode | Modern attributes, descriptors, javap differential, JDK 10k and 4h fuzz |
-| P06 ByteBr CLI | Partial | tz-parse/restore/verify; class and JAR archive round-trip; ZIP path/size checks | Byte-identical JAR regression suite, zip-bomb tests, deterministic goldens |
-| P07 Quality | Partial | Unit tests, C sanitizers, 50 synthetic crash fixtures, corpus build script | Nightly fuzz/automatic issue, reference comparison, 24h release run |
-| P08 Crash parser | Partial | Stack traces, causes, hs_err key fields, thread dumps, redaction hooks | 100+ trace tests, 10 hs_err corpus, streaming 100MB performance |
-| P09 Finder | Partial | Class/method/line mapping and conservative exception-opcode hints | Multi-release JARs, lambda mapping, ground-truth accuracy thresholds |
-| P10 Analyzer | Partial | Rule-based low-confidence NPE/bounds/arithmetic/cast/stack/OOM candidates | CFG/dataflow/callers, positive/negative metrics, 75% top-3 benchmark |
+| P01 Foundation | Partial | Monorepo, Python/CMake, CI, Docker/React scaffolds, 20 Java sources, Java 8/11/17/21 corpus build | Fresh-machine 15-minute proof; complete dependency/security scan |
+| P02 Evidence | Partial | Draft 2020-12 schema, CLI validator, TypeScript model generator, source/verification gates | 10 valid/invalid fixtures and generated-model CI proof |
+| P03 ByteBr | Partial | Java spec/schema, fixed footer, canonical content hash, compressed original blob | Full attribute schema, Hello World golden .ByteBr, compatibility/error matrix |
+| P04 C core | Partial | Bounds-checked Reader, arena, vector, SHA-256, MUTF-8, fuzz targets; ASan/UBSan tests | strbuf/hashmap/diagnostics/canonical JSON, 100+ unit tests, 30m fuzz run |
+| P05 JVM parser | Partial | Constant pool, class/field/method parsing, Code, Exceptions, line table, bytecode decode | Full descriptors/modern attributes, javap differential, 10k JDK classes, 4h fuzz |
+| P06 ByteBr CLI | Partial | tz-parse/tz-restore/tz-verify; class/JAR archive restoration; ZIP path/size guards | ZIP bomb tests, jar metadata fidelity, deterministic goldens, overwrite/extension matrix |
+| P07 Quality | Partial | Unit tests, C sanitizers, 50 synthetic crash fixture generator, Java corpus build | Nightly fuzz/auto issue, javap comparison, 24h release run |
+| P08 Crash parser | Partial | Java stack traces, causes, hs_err key fields, thread dumps, sensitive-pattern redaction hooks | 100+ trace tests, 10 hs_err corpus, streaming 100MB performance |
+| P09 Finder | Partial | Class/method/line mapping and conservative exception-opcode hints | Multi-release jars, lambda mapping, >=90% method / >=80% opcode ground-truth metrics |
+| P10 Analyzer | Partial | Rule-based low-confidence NPE/bounds/arithmetic/cast/stack/OOM candidates | CFG/dataflow/callers, positive/negative metrics, >=75% top-3 benchmark |
 
-No task is marked complete. Phase 1 excludes native binaries, .NET, DEX, Mach-O, LLM/Transformer and dynamic reproduction.
+Local working-copy verification: Python tests 17/17 pass; C sanitizer tests 4/4 pass; corpus build produces 100 class files (20 sources x 4 Java targets). GitHub Actions has been triggered, but its latest jobs are still queued; no remote green result is claimed. These checks do not satisfy long-duration fuzzing, large JDK corpus, or accuracy gates.
+
+Phase 1 excludes native ELF/PE, .NET, DEX, Mach-O, LLM/Transformer, and dynamic reproduction.
