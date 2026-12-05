@@ -167,6 +167,21 @@ int main(int argc,char **argv){
   assert(tz_jvm_validate_attribute(&cf,&a)==0);
  }
  {
+  static const uint8_t bootstrap_name[]="BootstrapMethods";
+  uint8_t bootstrap_good[]={0,1,0,1,0,0};
+  uint8_t bootstrap_bad[]={0,1,0,0,0,1};
+  TzJvmCpEntry cp[3];TzJvmClass cf;TzJvmAttribute a;
+  memset(cp,0,sizeof(cp));memset(&cf,0,sizeof(cf));memset(&a,0,sizeof(a));
+  cp[1].tag=15;cp[1].a=6;cp[1].b=2;
+  cp[2].tag=1;cp[2].bytes=bootstrap_name;cp[2].length=(uint16_t)(sizeof(bootstrap_name)-1u);
+  cf.constant_pool=cp;cf.constant_pool_count=3;cf.major_version=51;
+  cf.source=bootstrap_good;cf.source_length=sizeof(bootstrap_good);
+  a.name_index=2;a.length=sizeof(bootstrap_good);
+  assert(tz_jvm_validate_attribute(&cf,&a)==1);
+  cf.source=bootstrap_bad;cf.source_length=sizeof(bootstrap_bad);a.length=sizeof(bootstrap_bad);
+  assert(tz_jvm_validate_attribute(&cf,&a)==0);
+ }
+ {
   TzJvmCpEntry cp[7];TzJvmClass fake;TzJvmCodeView invoke_view;
   static const uint8_t owner[]="Owner",method[]="m",descriptor[]="()V";
   uint8_t invokevirtual_ok[]={0xb6,0,6,0x57,0xb1};
