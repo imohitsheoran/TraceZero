@@ -70,6 +70,24 @@ def test_jar_inspection_endpoint_parses_class_entries(tmp_path):
     assert payload["classes"][0]["class_name"] == "JarApiSample"
     assert payload["classes"][0]["method_count"] >= 1
 
+    encoded = client.post(
+        "/v1/bytebr/jar",
+        files={"file": ("sample.jar", jar_path.read_bytes(), "application/java-archive")},
+    )
+    assert encoded.status_code == 200
+    verified = client.post(
+        "/v1/bytebr/verify",
+        files={"file": ("archive.ByteBr", encoded.content, "application/octet-stream")},
+    )
+    assert verified.status_code == 200
+    assert verified.json()["ok"] is True
+    restored = client.post(
+        "/v1/bytebr/restore",
+        files={"file": ("archive.ByteBr", encoded.content, "application/octet-stream")},
+    )
+    assert restored.status_code == 200
+    assert restored.content == jar_path.read_bytes()
+
 
 def test_jar_inspection_endpoint_rejects_zip_slip_paths():
     import io
