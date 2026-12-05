@@ -27,6 +27,18 @@ int main(int argc,char **argv){
   assert(tz_jvm_decode_code_attribute(&fake,&attr,&view)==TZ_JVM_OK);
   assert(view.max_stack==1u&&view.max_locals==1u&&view.code_length==1u&&view.code[0]==0xb1u);
   assert(tz_jvm_validate_bytecode(&fake,&view)==TZ_JVM_OK);
+  {
+   uint8_t local_ok[]={0x1a,0x57,0xb1};
+   uint8_t local_bad[]={0x1b,0x57,0xb1};
+   uint8_t wide_bad[]={0xc4,0x15,0x00,0x01,0x57,0xb1};
+   TzJvmCodeView local_view=view;
+   local_view.code=local_ok;local_view.code_length=sizeof(local_ok);
+   assert(tz_jvm_validate_bytecode(&fake,&local_view)==TZ_JVM_OK);
+   local_view.code=local_bad;local_view.code_length=sizeof(local_bad);
+   assert(tz_jvm_validate_bytecode(&fake,&local_view)==TZ_JVM_E_STRUCTURE);
+   local_view.code=wide_bad;local_view.code_length=sizeof(wide_bad);
+   assert(tz_jvm_validate_bytecode(&fake,&local_view)==TZ_JVM_E_STRUCTURE);
+  }
   { uint8_t bad_code[]={0xa7,0x00,0x02,0xb1}; TzJvmCodeView bad_view=view; bad_view.code=bad_code; bad_view.code_length=sizeof(bad_code); assert(tz_jvm_validate_bytecode(&fake,&bad_view)==TZ_JVM_E_STRUCTURE); }
   {
    uint8_t switch_code[]={0x03,0xaa,0,0,0,0,0,19,0,0,0,0,0,0,0,0,0,0,0,19,0xb1};
