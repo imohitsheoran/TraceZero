@@ -192,7 +192,7 @@ static int annotation_target(Reader *r,uint8_t target) {
  }
  return !r->err;
 }
-static int validate_annotation_attribute(const TzJvmClass *c,const TzJvmAttribute *a) {
+int tz_jvm_validate_annotation_attribute(const TzJvmClass *c,const TzJvmAttribute *a) {
  Reader r=rd_init(c->source+a->data_offset,a->length);
  uint16_t n,i;uint8_t count;
  if(cp_utf8_equals(c,a->name_index,"RuntimeVisibleAnnotations")||
@@ -234,7 +234,7 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
     cp_utf8_equals(c,a->name_index,"RuntimeVisibleTypeAnnotations")||
     cp_utf8_equals(c,a->name_index,"RuntimeInvisibleTypeAnnotations")||
     cp_utf8_equals(c,a->name_index,"AnnotationDefault"))
-  return validate_annotation_attribute(c,a);
+  return tz_jvm_validate_annotation_attribute(c,a);
  r=rd_init(c->source+a->data_offset,a->length);
  if(cp_utf8_equals(c,a->name_index,"Exceptions")||
     cp_utf8_equals(c,a->name_index,"NestMembers")||
