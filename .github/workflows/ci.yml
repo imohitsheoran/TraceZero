@@ -72,6 +72,13 @@ jobs:
         with: {node-version: '22'}
       - name: Run documented clean-machine verification
         run: time sh scripts/verify.sh
+      - name: Build and verify real ByteBr Hello World binary
+        run: python corpus/hello/build_example.py --out-dir artifacts/hello
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bytebr-hello-world
+          path: artifacts/hello/
+          if-no-files-found: error
 
   secret-scan:
     runs-on: ubuntu-latest
