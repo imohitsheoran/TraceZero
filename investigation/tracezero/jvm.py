@@ -125,7 +125,7 @@ def parse_class(data:bytes,max_file:int=64*1024*1024,max_cp:int=65535)->dict:
             return {"kind":"field" if t==9 else "method","owner":cls(e["a"]),"name":utf(nt["a"]),"desc":utf(nt["b"])}
         if t==8:return {"kind":"string","value":utf(e["index"])}
         return {"kind":"constant","tag":t,"value":e.get("value",e.get("index"))}
-    for cp_index,item in enumerate(cp):
+    for item in cp:
         if item is None:continue
         tag=item["tag"]
         if tag in (7,8,16,19,20):utf(item["index"])
