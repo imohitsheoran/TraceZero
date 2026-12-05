@@ -335,6 +335,50 @@ static int cp_ldc_valid(const TzJvmClass *c,uint16_t ix,int category_two) {
  }
  return 0;
 }
+static unsigned descriptor_parameter_slots(const TzJvmClass *cf,uint16_t nt_index) {
+ const TzJvmCpEntry *nt,*d; size_t p=0u; unsigned slots=1u;
+ if(!cp_index_ok(cf,nt_index,12u))return 0u;
+ nt=&cf->constant_pool[nt_index];
+ if(!cp_index_ok(cf,nt->b,1u))return 0u;
+ d=&cf->constant_pool[nt->b];
+ if(d->length<3u||d->bytes[p++]!='(')return 0u;
+ while(p<d->length&&d->bytes[p]!=')') {
+  size_t start=p; unsigned width=1u;
+  while(p<d->length&&d->bytes[p]=='[')p++;
+  if(p>=d->length)return 0u;
+  if(d->bytes[p]=='L') { while(p<d->length&&d->bytes[p]!=';')p++; if(p>=d->length)return 0u; p++; }
+  else { if(d->bytes[p]=='J'||d->bytes[p]=='D')width=(p==start)?2u:1u; p++; }
+  slots+=width;
+  if(slots>255u)return 0u;
+ }
+ return (p<d->length&&d->bytes[p]==')')?slots:0u;
+}
+static int local_index_fits(uint16_t max_locals,unsigned index,unsigned width) {
+ return width!=0u && index<max_locals && width<=(unsigned)max_locals-index;
+}
+static int validate_local_operands(const TzJvmCodeView *v,uint8_t op,size_t pc) {
+ unsigned ix=0u,width=1u; uint8_t sub;
+ if(op>=0x15u&&op<=0x19u) { ix=v->code[pc]; width=(op==0x16u||op==0x18u)?2u:1u; return local_index_fits(v->max_locals,ix,width); }
+ if(op>=0x36u&&op<=0x3au) { ix=v->code[pc]; width=(op==0x37u||op==0x39u)?2u:1u; return local_index_fits(v->max_locals,ix,width); }
+ if(op==0x84u||op==0xa9u) return local_index_fits(v->max_locals,v->code[pc],1u);
+ if(op>=0x1au&&op<=0x2du) {
+  unsigned group=(op-0x1au)/4u; ix=(op-0x1au)%4u;
+  width=(group==1u||group==3u)?2u:1u;
+  return local_index_fits(v->max_locals,ix,width);
+ }
+ if(op>=0x3bu&&op<=0x4eu) {
+  unsigned group=(op-0x3bu)/4u; ix=(op-0x3bu)%4u;
+  width=(group==1u||group==3u)?2u:1u;
+  return local_index_fits(v->max_locals,ix,width);
+ }
+ if(op==0xc4u) {
+  sub=v->code[pc]; ix=((unsigned)v->code[pc+1u]<<8)|v->code[pc+2u];
+  if(sub==0x84u||sub==0xa9u)return local_index_fits(v->max_locals,ix,1u);
+  width=(sub==0x16u||sub==0x18u||sub==0x37u||sub==0x39u)?2u:1u;
+  return local_index_fits(v->max_locals,ix,width);
+ }
+ return 1;
+}
 TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v) {
  uint8_t *boundary; size_t pc=0u; int ok=1;
  if(!cf||!v||!v->code||v->code_length==0u||v->code_length>65535u)return TZ_JVM_E_ARGUMENT;
@@ -396,6 +440,12 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
   if(op==0xbau){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,18u)||v->code[pc+2]!=0u||v->code[pc+3]!=0u)ok=0;}
   if(op==0xbb||op==0xbd||op==0xc0||op==0xc1){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,7u))ok=0;}
   if(op==0xbc&&(v->code[pc]<4u||v->code[pc]>11u))ok=0;
+  if(!validate_local_operands(v,op,pc))ok=0;
+  if(op==0xb9u&&ok) {
+   uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1u]);
+   unsigned expected=descriptor_parameter_slots(cf,cf->constant_pool[ix].b);
+   if(expected==0u||v->code[pc+2u]!=expected)ok=0;
+  }
   if(op==0xc5u){
    uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);
    uint8_t dims=v->code[pc+2];
