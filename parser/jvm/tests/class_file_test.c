@@ -14,6 +14,10 @@ int main(int argc,char **argv){
  assert(c.major_version==52u&&c.constant_pool_count==5u&&c.this_class==1u&&c.super_class==3u);
  assert(c.bytes_consumed==sizeof(hello));tz_jvm_class_free(&c);
  memcpy(bad,hello,sizeof(hello));bad[0]=0;assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_MAGIC);
+ memcpy(bad,hello,sizeof(hello));bad[11]=0;bad[12]=5;
+ assert(tz_jvm_parse_class(bad,sizeof(bad),&c)!=TZ_JVM_OK);
+ memcpy(bad,hello,sizeof(hello));bad[11]=0;bad[12]=1;
+ assert(tz_jvm_parse_class(bad,sizeof(bad),&c)!=TZ_JVM_OK);
  assert(tz_jvm_parse_class(hello,sizeof(hello)-1u,&c)!=TZ_JVM_OK);
  {
   static const uint8_t code_attr[]={0,1,0,1,0,0,0,1,0xb1,0,0,0,0};
