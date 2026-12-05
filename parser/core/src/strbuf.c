@@ -13,7 +13,7 @@ int tz_strbuf_reserve(TzStrBuf *b, size_t additional) {
     size_t need, next;
     char *data;
     if (b == NULL || b->err) return 0;
-    if (additional > b->max_bytes - b->len) { b->err = 1; return 0; }
+    if (b->len > b->max_bytes || additional > b->max_bytes - b->len) { b->err = 1; return 0; }
     need = b->len + additional;
     if (need == SIZE_MAX) { b->err = 1; return 0; }
     if (need + 1u <= b->cap) return 1;
