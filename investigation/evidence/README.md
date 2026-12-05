@@ -1,0 +1,1 @@
+Evidence validation implementation currently lives in investigation/tracezero/evidence.py. This directory is reserved for a future package split.
