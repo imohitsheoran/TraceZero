@@ -1,0 +1,29 @@
+# P05: JVM Class-File Parser (C11)
+
+Status: **IN PROGRESS — bounded class-file structure parser implemented; attribute semantics and differential/corpus gates remain.**
+
+## Implemented in this increment
+- [x] C11 parser library under `parser/jvm`, linked to shared C11 core.
+- [x] Class-file magic and supported major-version validation.
+- [x] Constant-pool decoding for tags 1, 3–12, 15–20, including two-slot Long/Double entries.
+- [x] Constant-pool reference validation.
+- [x] Class header, interfaces, fields, methods, and generic attribute table parsing.
+- [x] Attribute payload byte offsets and lengths retained without interpreting unknown payloads.
+- [x] Bounded Reader used for every read; malformed/truncated data and trailing bytes rejected.
+- [x] CMake build and initial regression test for a minimal class, bad magic, and truncation.
+- [x] GitHub Actions JVM parser job with ASan/UBSan enabled.
+
+## Remaining acceptance gates
+- [ ] Fix any issues found by the first remote sanitizer build/test.
+- [ ] Decode and validate descriptors, signatures, annotations, StackMapTable, Exceptions, Code, line/local-variable tables, BootstrapMethods, records, nest/inner/enclosing metadata, modules and permitted-subclass attributes.
+- [ ] Decode bytecode instructions, validate operand widths/branch targets/switch padding and resolve constant-pool operands.
+- [ ] Add strict Modified UTF-8 semantic decoding while preserving malformed bytes and provenance.
+- [ ] Add malformed-input, overflow, deep-attribute, CP-reference and bytecode regression tests.
+- [ ] Differential checks against `javap -v` on generated fixtures.
+- [ ] Run corpus checks against at least 10,000 JDK class files and long-duration fuzzing.
+- [ ] Connect parser output to ByteBr v1.0 writer and evidence IDs (P06 contract).
+
+## Safety
+- Uploaded classes are parsed as data only; never load or execute bytecode.
+- Enforce bounded reads, explicit allocation limits and deterministic failure statuses.
+- Unknown attributes remain opaque with source offsets; do not invent semantic interpretation.
