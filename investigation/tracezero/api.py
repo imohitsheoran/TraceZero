@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException, UploadFile, File, Request
 from fastapi.responses import HTMLResponse, Response
 from .crash import parse_stacktrace, parse_hs_err, parse_thread_dump
 from .jvm import parse_class, ClassFormatError
-from .bytebr import make_bytebr, decode_bytebr
+from .bytebr import make_bytebr, make_archive_bytebr, decode_bytebr
 from .evidence import validate_records
 from .report import build_report, build_tzpkg, render_html, render_markdown, verify_tzpkg
 import hashlib
@@ -128,6 +128,16 @@ async def convert_class_to_bytebr(file:UploadFile=File(...)):
     except (ClassFormatError,ValueError) as exc:raise HTTPException(422,str(exc)) from exc
     return Response(package,media_type="application/vnd.tracezero.bytebr",
                     headers={"Content-Disposition":'attachment; filename="artifact.ByteBr"'})
+
+@app.post("/v1/bytebr/jar")
+async def convert_jar_to_bytebr(file:UploadFile=File(...)):
+    data=await file.read(64*1024*1024+1)
+    if len(data)>64*1024*1024:raise HTTPException(413,"JAR artifact too large")
+    await file.seek(0)
+    summary=await inspect_jar(file)
+    package=make_archive_bytebr(data,file.filename or "archive.jar",summary["entries"])
+    return Response(package,media_type="application/vnd.tracezero.bytebr",
+                    headers={"Content-Disposition":'attachment; filename="archive.ByteBr"'})
 
 @app.post("/v1/bytebr/verify")
 async def verify_bytebr(file:UploadFile=File(...)):
