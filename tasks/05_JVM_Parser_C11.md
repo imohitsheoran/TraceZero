@@ -6,16 +6,16 @@ Status: **IN PROGRESS — bounded class-file structure parser implemented; attri
 - [x] C11 parser library under `parser/jvm`, linked to shared C11 core.
 - [x] Class-file magic and supported major-version validation.
 - [x] Constant-pool decoding for tags 1, 3–12, 15–20, including two-slot Long/Double entries.
-- [x] Constant-pool reference validation.
+- [x] Constant-pool reference validation, including method-handle kind/target compatibility.\n- [x] Field/method descriptor grammar validation (arrays, object types, parameter slot limits, return types).
 - [x] Class header, interfaces, fields, methods, and generic attribute table parsing.
-- [x] Attribute payload byte offsets and lengths retained without interpreting unknown payloads.
+- [x] Attribute payload byte offsets and lengths retained without interpreting unknown payloads.\n- [x] Structured Code-attribute header/code/exception/nested-attribute boundary decoder with exception range and catch-type checks.
 - [x] Bounded Reader used for every read; malformed/truncated data and trailing bytes rejected.
 - [x] CMake build and initial regression test for a minimal class, bad magic, and truncation.
 - [x] GitHub Actions JVM parser job with ASan/UBSan enabled.
 
 ## Remaining acceptance gates
 - [ ] Fix any issues found by the first remote sanitizer build/test.
-- [ ] Decode and validate descriptors, signatures, annotations, StackMapTable, Exceptions, Code, line/local-variable tables, BootstrapMethods, records, nest/inner/enclosing metadata, modules and permitted-subclass attributes.
+- [ ] Decode and validate signatures, annotations, StackMapTable, Exceptions, line/local-variable tables, BootstrapMethods, records, nest/inner/enclosing metadata, modules and permitted-subclass attributes.
 - [ ] Decode bytecode instructions, validate operand widths/branch targets/switch padding and resolve constant-pool operands.
 - [ ] Add strict Modified UTF-8 semantic decoding while preserving malformed bytes and provenance.
 - [ ] Add malformed-input, overflow, deep-attribute, CP-reference and bytecode regression tests.
