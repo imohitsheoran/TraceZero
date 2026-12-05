@@ -84,3 +84,13 @@ def test_jar_inspection_endpoint_rejects_zip_slip_paths():
     )
     assert response.status_code == 422
     assert "unsafe JAR entry path" in response.text
+
+
+def test_markdown_report_endpoint_returns_markdown():
+    response = client.post("/v1/reports/markdown", json={
+        "investigation": {"id": "api-md", "summary": "Markdown export"},
+        "evidence": [],
+    })
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/markdown")
+    assert "# TraceZero Investigation Report" in response.text
