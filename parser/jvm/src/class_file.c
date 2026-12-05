@@ -316,6 +316,25 @@ int tz_jvm_cp_utf8_decode(const TzJvmClass *cf,uint16_t index,char *out,
 static int cp_tag_one_of(const TzJvmClass *c,uint16_t i,uint8_t a,uint8_t b) {
  return cp_index_ok(c,i,a)||cp_index_ok(c,i,b);
 }
+static int cp_ldc_valid(const TzJvmClass *c,uint16_t ix,int category_two) {
+ const TzJvmCpEntry *e;
+ if(!cp_index_ok(c,ix,0u))return 0;
+ e=&c->constant_pool[ix];
+ if(e->tag==5u||e->tag==6u)return category_two;
+ if(e->tag==3u||e->tag==4u||e->tag==7u||e->tag==8u||e->tag==15u||e->tag==16u)
+  return !category_two;
+ if(e->tag==17u) {
+  const TzJvmCpEntry *nt,*desc;
+  if(!cp_index_ok(c,e->b,12u))return 0;
+  nt=&c->constant_pool[e->b];
+  if(!cp_index_ok(c,nt->b,1u))return 0;
+  desc=&c->constant_pool[nt->b];
+  if(desc->length==0u)return 0;
+  return category_two ? (desc->bytes[0]=='J'||desc->bytes[0]=='D')
+                      : (desc->bytes[0]!='J'&&desc->bytes[0]!='D');
+ }
+ return 0;
+}
 TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v) {
  uint8_t *boundary; size_t pc=0u; int ok=1;
  if(!cf||!v||!v->code||v->code_length==0u||v->code_length>65535u)return TZ_JVM_E_ARGUMENT;
@@ -369,14 +388,26 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
   else if((op>=0x1au&&op<=0x83u)||(op>=0x85u&&op<=0x98u)||(op>=0xac&&op<=0xb1u)||(op>=0xbe&&op<=0xc3u)){}
   else ok=0;
   if(!ok||need>v->code_length-pc){ok=0;break;}
-  if(op==0x12u){uint8_t ix=v->code[pc];if(!cp_index_ok(cf,ix,0u)||!(cf->constant_pool[ix].tag==3u||cf->constant_pool[ix].tag==4u||cf->constant_pool[ix].tag==7u||cf->constant_pool[ix].tag==8u||cf->constant_pool[ix].tag==15u||cf->constant_pool[ix].tag==16u||cf->constant_pool[ix].tag==17u))ok=0;}
-  if(op==0x13u||op==0x14u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,0u))ok=0;}
+  if(op==0x12u){uint8_t ix=v->code[pc];if(!cp_ldc_valid(cf,ix,0))ok=0;}
+  if(op==0x13u||op==0x14u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_ldc_valid(cf,ix,op==0x14u))ok=0;}
   if(op>=0xb2u&&op<=0xb5u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,9u))ok=0;}
   if(op>=0xb6u&&op<=0xb8u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_tag_one_of(cf,ix,10u,11u))ok=0;}
   if(op==0xb9u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,11u)||v->code[pc+2]==0u||v->code[pc+3]!=0u)ok=0;}
   if(op==0xbau){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,18u)||v->code[pc+2]!=0u||v->code[pc+3]!=0u)ok=0;}
   if(op==0xbb||op==0xbd||op==0xc0||op==0xc1){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,7u))ok=0;}
   if(op==0xbc&&(v->code[pc]<4u||v->code[pc]>11u))ok=0;
+  if(op==0xc5u){
+   uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);
+   uint8_t dims=v->code[pc+2];
+   if(!cp_index_ok(cf,ix,7u)||dims==0u)ok=0;
+   else {
+    const TzJvmCpEntry *name=&cf->constant_pool[cf->constant_pool[ix].a];
+    size_t rank=0u,k;
+    while(rank<name->length&&name->bytes[rank]=='[')rank++;
+    if(rank<dims)ok=0;
+    for(k=0;k<rank;k++)if(name->bytes[k]!='[')ok=0;
+   }
+  }
   pc+=need;
   if(op==0xaa||op==0xab){if(pc>v->code_length)ok=0;}
  }
