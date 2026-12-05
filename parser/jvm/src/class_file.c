@@ -201,7 +201,101 @@ TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribu
  if(r.err||end!=r.len)return TZ_JVM_E_STRUCTURE;
  return TZ_JVM_OK;
 }
-\nvoid tz_jvm_class_free(TzJvmClass *c) {
+\n
+static int cp_tag_one_of(const TzJvmClass *c,uint16_t i,uint8_t a,uint8_t b) {
+ return cp_index_ok(c,i,a)||cp_index_ok(c,i,b);
+}
+TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v) {
+ uint8_t *boundary; size_t pc=0u; int ok=1;
+ if(!cf||!v||!v->code||v->code_length==0u||v->code_length>65535u)return TZ_JVM_E_ARGUMENT;
+ boundary=(uint8_t*)calloc((size_t)v->code_length+1u,1u);
+ if(!boundary)return TZ_JVM_E_LIMIT;
+ while(pc<v->code_length&&ok) {
+  size_t start=pc; uint8_t op=v->code[pc++]; size_t need=0u;
+  boundary[start]=1u;
+  if(op<=0x0fu || (op>=0x1au&&op<=0x83u) ||
+     (op>=0x85u&&op<=0x98u) || (op>=0xac&&op<=0xb1u) ||
+     (op>=0xbe&&op<=0xc3u) || op==0x00u || op==0x01u || op==0x10u ||
+     op==0x12u || op==0x13u || op==0x14u || (op>=0x15u&&op<=0x19u) ||
+     (op>=0x36u&&op<=0x3au) || op==0x84u || (op>=0x99u&&op<=0xa8u) ||
+     op==0xa9u || (op>=0xb2u&&op<=0xb8u) || op==0xb9u || op==0xbau ||
+     op==0xbbu || op==0xbcu || op==0xbdu || op==0xc0u || op==0xc1u ||
+     op==0xc4u || op==0xc5u || op==0xc6u || op==0xc7u || op==0xc8u || op==0xc9u ||
+     op==0xaau || op==0xabu) {
+   switch(op) {
+   case 0x10:case 0x12:case 0x15:case 0x16:case 0x17:case 0x18:case 0x19:
+   case 0x36:case 0x37:case 0x38:case 0x39:case 0x3a:case 0xa9:case 0xbc: need=1u;break;
+   case 0x11:case 0x13:case 0x14:case 0x84:
+   case 0x99:case 0x9a:case 0x9b:case 0x9c:case 0x9d:case 0x9e:
+   case 0x9f:case 0xa0:case 0xa1:case 0xa2:case 0xa3:case 0xa4:case 0xa5:case 0xa6:
+   case 0xa7:case 0xa8:case 0xb2:case 0xb3:case 0xb4:case 0xb5:case 0xb6:
+   case 0xb7:case 0xb8:case 0xbb:case 0xbd:case 0xc0:case 0xc1:case 0xc6:case 0xc7: need=2u;break;
+   case 0xb9:case 0xba:case 0xc8:case 0xc9: need=4u;break;
+   case 0xc5: need=3u;break;
+   default: break;
+   }
+  } else if(op==0xaa) {
+   size_t pad=(4u-(pc&3u))&3u; int32_t def,low,high; size_t count,k;
+   if(pad>v->code_length-pc){ok=0;break;} pc+=pad;
+   if(v->code_length-pc<12u){ok=0;break;}
+   def=(int32_t)((uint32_t)v->code[pc]<<24|(uint32_t)v->code[pc+1]<<16|(uint32_t)v->code[pc+2]<<8|v->code[pc+3]);pc+=4;
+   low=(int32_t)((uint32_t)v->code[pc]<<24|(uint32_t)v->code[pc+1]<<16|(uint32_t)v->code[pc+2]<<8|v->code[pc+3]);pc+=4;
+   high=(int32_t)((uint32_t)v->code[pc]<<24|(uint32_t)v->code[pc+1]<<16|(uint32_t)v->code[pc+2]<<8|v->code[pc+3]);pc+=4;
+   if(high<low||(uint64_t)((int64_t)high-low+1)>((v->code_length-pc)/4u)){ok=0;break;}
+   count=(size_t)((int64_t)high-low+1); (void)def;
+   for(k=0;k<count;k++)pc+=4u;
+  } else if(op==0xab) {
+   size_t pad=(4u-(pc&3u))&3u; int32_t pairs; size_t k; int32_t prev=INT32_MIN;
+   if(pad>v->code_length-pc){ok=0;break;}pc+=pad;
+   if(v->code_length-pc<8u){ok=0;break;}pc+=4u;
+   pairs=(int32_t)((uint32_t)v->code[pc]<<24|(uint32_t)v->code[pc+1]<<16|(uint32_t)v->code[pc+2]<<8|v->code[pc+3]);pc+=4;
+   if(pairs<0||(uint64_t)pairs>((v->code_length-pc)/8u)){ok=0;break;}
+   for(k=0;k<(size_t)pairs;k++){int32_t key=(int32_t)((uint32_t)v->code[pc]<<24|(uint32_t)v->code[pc+1]<<16|(uint32_t)v->code[pc+2]<<8|v->code[pc+3]);pc+=4;if(k&&key<=prev){ok=0;break;}prev=key;pc+=4;}
+  } else if(op==0xc4) {
+   if(pc>=v->code_length){ok=0;break;}
+   {uint8_t sub=v->code[pc++]; if(sub==0x84u)need=4u;else if((sub>=0x15u&&sub<=0x19u)||(sub>=0x36u&&sub<=0x3au)||sub==0xa9u)need=2u;else ok=0;}
+  } else if(op>=0xca) ok=0;
+  else if(op>=0x02u&&op<=0x0fu){} 
+  else if((op>=0x1au&&op<=0x83u)||(op>=0x85u&&op<=0x98u)||(op>=0xac&&op<=0xb1u)||(op>=0xbe&&op<=0xc3u)){}
+  else ok=0;
+  if(!ok||need>v->code_length-pc){ok=0;break;}
+  if(op==0x12u){uint8_t ix=v->code[pc];if(!cp_index_ok(cf,ix,0u)||!(cf->constant_pool[ix].tag==3u||cf->constant_pool[ix].tag==4u||cf->constant_pool[ix].tag==7u||cf->constant_pool[ix].tag==8u||cf->constant_pool[ix].tag==15u||cf->constant_pool[ix].tag==16u||cf->constant_pool[ix].tag==17u))ok=0;}
+  if(op==0x13u||op==0x14u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,0u))ok=0;}
+  if(op>=0xb2u&&op<=0xb5u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,9u))ok=0;}
+  if(op>=0xb6u&&op<=0xb8u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_tag_one_of(cf,ix,10u,11u))ok=0;}
+  if(op==0xb9u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,11u)||v->code[pc+2]==0u||v->code[pc+3]!=0u)ok=0;}
+  if(op==0xbau){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,18u)||v->code[pc+2]!=0u||v->code[pc+3]!=0u)ok=0;}
+  if(op==0xbb||op==0xbd||op==0xc0||op==0xc1){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,7u))ok=0;}
+  if(op==0xbc&&(v->code[pc]<4u||v->code[pc]>11u))ok=0;
+  pc+=need;
+  if(op==0xaa||op==0xab){if(pc>v->code_length)ok=0;}
+ }
+ boundary[v->code_length]=1u;
+ if(pc!=v->code_length)ok=0;
+ /* Validate all short and wide branch destinations against instruction boundaries. */
+ if(ok){pc=0u;while(pc<v->code_length){uint8_t op=v->code[pc];size_t start=pc;int32_t rel=0;size_t len=1u;
+  if(op>=0x99u&&op<=0xa8u){rel=(int16_t)((v->code[pc+1]<<8)|v->code[pc+2]);len=3u;}
+  else if(op==0xc6u||op==0xc7u){rel=(int16_t)((v->code[pc+1]<<8)|v->code[pc+2]);len=3u;}
+  else if(op==0xc8u||op==0xc9u){rel=(int32_t)((uint32_t)v->code[pc+1]<<24|(uint32_t)v->code[pc+2]<<16|(uint32_t)v->code[pc+3]<<8|v->code[pc+4]);len=5u;}
+  else if(op==0xaa||op==0xab){size_t pad=(4u-((pc+1u)&3u))&3u;size_t q=pc+1u+pad;int32_t d=(int32_t)((uint32_t)v->code[q]<<24|(uint32_t)v->code[q+1]<<16|(uint32_t)v->code[q+2]<<8|v->code[q+3]);int64_t dest=(int64_t)start+d;if(dest<0||dest>=v->code_length||!boundary[(size_t)dest])ok=0;
+   if(op==0xaa){int32_t lo=(int32_t)((uint32_t)v->code[q+8]<<24|(uint32_t)v->code[q+9]<<16|(uint32_t)v->code[q+10]<<8|v->code[q+11]);int32_t hi=(int32_t)((uint32_t)v->code[q+12]<<24|(uint32_t)v->code[q+13]<<16|(uint32_t)v->code[q+14]<<8|v->code[q+15]);len=1u+pad+12u+(size_t)((int64_t)hi-lo+1)*4u;}
+   else {int32_t n=(int32_t)((uint32_t)v->code[q+4]<<24|(uint32_t)v->code[q+5]<<16|(uint32_t)v->code[q+6]<<8|v->code[q+7]);len=1u+pad+8u+(size_t)n*8u;}
+  }
+  if(rel){int64_t dest=(int64_t)start+rel;if(dest<0||dest>=v->code_length||!boundary[(size_t)dest])ok=0;}
+  if(op==0xc4){len=(v->code[pc+1]==0x84u)?6u:4u;}
+  else if(op==0xb9||op==0xba||op==0xc8||op==0xc9)len=5u;
+  else if(op==0xc5)len=4u;
+  else if(op==0x11||op==0x13||op==0x14||op==0x84||(op>=0x99&&op<=0xa8)||(op>=0xb2&&op<=0xb8)||op==0xbb||op==0xbd||op==0xc0||op==0xc1||op==0xc6||op==0xc7)len=3u;
+  else if(op==0x10||op==0x12||(op>=0x15&&op<=0x19)||(op>=0x36&&op<=0x3a)||op==0xa9||op==0xbc)len=2u;
+  if(len==1u&&(op==0xaa||op==0xab)){} 
+  if(len==1u&&op==0xaa){size_t pad=(4u-((pc+1u)&3u))&3u;size_t q=pc+1u+pad;int32_t lo=(int32_t)((uint32_t)v->code[q+8]<<24|(uint32_t)v->code[q+9]<<16|(uint32_t)v->code[q+10]<<8|v->code[q+11]);int32_t hi=(int32_t)((uint32_t)v->code[q+12]<<24|(uint32_t)v->code[q+13]<<16|(uint32_t)v->code[q+14]<<8|v->code[q+15]);len=1u+pad+12u+(size_t)((int64_t)hi-lo+1)*4u;}
+  if(len==1u&&op==0xab){size_t pad=(4u-((pc+1u)&3u))&3u;size_t q=pc+1u+pad;int32_t n=(int32_t)((uint32_t)v->code[q+4]<<24|(uint32_t)v->code[q+5]<<16|(uint32_t)v->code[q+6]<<8|v->code[q+7]);len=1u+pad+8u+(size_t)n*8u;}
+  pc+=len;
+ }}
+ free(boundary);return ok?TZ_JVM_OK:TZ_JVM_E_STRUCTURE;
+}
+
+void tz_jvm_class_free(TzJvmClass *c) {
  uint16_t i;if(!c)return;
  for(i=0;i<c->fields_count;i++)free(c->fields[i].attributes);
  for(i=0;i<c->methods_count;i++)free(c->methods[i].attributes);
