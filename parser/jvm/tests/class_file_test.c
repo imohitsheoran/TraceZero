@@ -14,5 +14,18 @@ int main(void){
  assert(c.bytes_consumed==sizeof(hello));tz_jvm_class_free(&c);
  memcpy(bad,hello,sizeof(hello));bad[0]=0;assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_MAGIC);
  assert(tz_jvm_parse_class(hello,sizeof(hello)-1u,&c)!=TZ_JVM_OK);
+ {
+  static const uint8_t code_attr[]={0,1,0,1,0,0,0,1,0xb1,0,0,0,0};
+  static const uint8_t code_name[]={'C','o','d','e'};
+  TzJvmCpEntry cp[2];TzJvmClass fake;TzJvmAttribute attr;TzJvmCodeView view;
+  memset(&cp,0,sizeof(cp));memset(&fake,0,sizeof(fake));memset(&attr,0,sizeof(attr));
+  cp[1].tag=1;cp[1].length=4;cp[1].bytes=code_name;
+  fake.constant_pool=cp;fake.constant_pool_count=2;fake.source=code_attr;fake.source_length=sizeof(code_attr);
+  attr.name_index=1;attr.length=sizeof(code_attr);attr.data_offset=0;
+  assert(tz_jvm_decode_code_attribute(&fake,&attr,&view)==TZ_JVM_OK);
+  assert(view.max_stack==1u&&view.max_locals==1u&&view.code_length==1u&&view.code[0]==0xb1u);
+  attr.length--;
+  assert(tz_jvm_decode_code_attribute(&fake,&attr,&view)==TZ_JVM_E_STRUCTURE);
+ }
  puts("JVM class parser tests passed");return 0;
 }
