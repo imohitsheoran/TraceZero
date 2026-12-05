@@ -11,7 +11,7 @@ Evidence-driven Java software investigation. Phase 1 targets Java `.class` / `.j
 - The default frontend does not upload customer binaries to an API.
 - The C11 parser is being prepared for WebAssembly + Web Worker execution; full Java parsing is not yet connected to the browser UI.
 
-The FastAPI service and Docker Compose stack are optional local development/reference components only. They are not required to use the browser MVP and must not be deployed as a paid dependency at this stage.
+The FastAPI service and Docker Compose stack are optional local development/reference components only. They are not required to use the browser MVP and must not be deployed as a paid dependency at this stage. For a local all-in-one developer stack, run `docker compose up --build`, then open `http://localhost:5173`; the local API is at `http://localhost:8000/health`.
 
 ## Quick start (Windows PowerShell)
 
