@@ -1,0 +1,1 @@
+Reserved for the C11 JVM class-file parser. The current Python parser prototype lives in investigation/tracezero/jvm.py; this directory becomes active when the parser is ported to C/WASM.
