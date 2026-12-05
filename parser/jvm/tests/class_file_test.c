@@ -187,6 +187,22 @@ int main(int argc,char **argv){
   assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_OK);
   invokeinterface_ok[3]=2;
   assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_E_STRUCTURE);
+  {
+   uint8_t invokespecial_init[]={0xb7,0,6,0x57,0xb1};
+   uint8_t new_array_class[]={0xbb,0,1,0xb1};
+   static const uint8_t clinit_name[]="<clinit>",init_name[]="<init>",array_name[]="[I";
+   cp[3].bytes=clinit_name;cp[3].length=(uint16_t)(sizeof(clinit_name)-1u);
+   invoke_view.code=invokespecial_init;invoke_view.code_length=sizeof(invokespecial_init);
+   assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_E_STRUCTURE);
+   cp[3].bytes=init_name;cp[3].length=(uint16_t)(sizeof(init_name)-1u);
+   invoke_view.code=invokevirtual_ok;invoke_view.code_length=sizeof(invokevirtual_ok);
+   assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_E_STRUCTURE);
+   invoke_view.code=invokespecial_init;invoke_view.code_length=sizeof(invokespecial_init);
+   assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_OK);
+   cp[2].bytes=array_name;cp[2].length=(uint16_t)(sizeof(array_name)-1u);
+   invoke_view.code=new_array_class;invoke_view.code_length=sizeof(new_array_class);
+   assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_E_STRUCTURE);
+  }
  }
  assert(tz_jvm_validate_descriptor((const uint8_t *)"Ljava/lang/String;",18u,0));
  assert(tz_jvm_validate_descriptor((const uint8_t *)"(IJ[Ljava/lang/String;)V",24u,1));
