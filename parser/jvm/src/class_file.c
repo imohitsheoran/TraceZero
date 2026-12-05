@@ -722,7 +722,7 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
    if(op==0xb8u&&cp_member_name_equals(cf,ix,"<init>"))ok=0;
   }
   if(op==0xbc&&(v->code[pc]<4u||v->code[pc]>11u))ok=0;
-  if(!validate_local_operands(v,op,pc))ok=0;
+  if(!validate_local_operands(v,op,op==0xc4u?start+1u:pc))ok=0;
   if(op==0xb9u&&ok) {
    uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1u]);
    unsigned expected=descriptor_parameter_slots(cf,cf->constant_pool[ix].b);
