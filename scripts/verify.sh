@@ -14,8 +14,9 @@ pytest
 cmake -S parser/core -B build -DTZ_ENABLE_SANITIZERS=ON
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
+corepack enable
 corepack prepare pnpm@9.15.0 --activate
 cd frontend
-corepack pnpm install --no-frozen-lockfile
-corepack pnpm build
-corepack pnpm lint
+pnpm install --no-frozen-lockfile
+pnpm build
+pnpm lint
