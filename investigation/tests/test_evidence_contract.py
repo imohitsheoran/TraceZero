@@ -53,8 +53,9 @@ def test_evidence_references_and_immutable_supersession_links():
     assert validate_records([parser, analyzer]) == []
     broken = {**analyzer, "supports": ["missing_evidence"]}
     assert any("unresolved evidence reference" in e for e in validate_records([parser, broken]))
-    superseding = {**parser, "id": "ev_parser_header_v2", "superseded_by": "ev_parser_header"}
-    assert validate_records([parser, superseding]) == []
+    old = {**parser, "superseded_by": "ev_parser_header_v2"}
+    replacement = {**parser, "id": "ev_parser_header_v2", "claim": "Updated parser observation"}
+    assert validate_records([old, replacement]) == []
 
 def test_minor_version_ignores_unknown_fields_but_major_is_rejected():
     current = read("valid_parser.json")
