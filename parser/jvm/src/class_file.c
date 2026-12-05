@@ -302,7 +302,8 @@ TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribu
  if(r.err||end!=r.len)return TZ_JVM_E_STRUCTURE;
  return TZ_JVM_OK;
 }
-\n
+
+
 
 int tz_jvm_cp_utf8_decode(const TzJvmClass *cf,uint16_t index,char *out,
                           size_t capacity,size_t *out_length,int *is_hex) {
