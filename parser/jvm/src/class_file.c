@@ -520,7 +520,7 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
     code_status=validate_bytecode_internal(out,&view,&code_pc);
     if(code_status!=TZ_JVM_OK) {
      code_status=fail(out,TZ_JVM_E_STRUCTURE,&r);out->error_member_index=i;
-     out->error_stage=2u;out->error_offset=(size_t)(view.code-out->source)+code_pc;
+     out->error_stage=2u;out->error_code_start=(size_t)(view.code-out->source);out->error_code_pc=(uint32_t)code_pc;out->error_offset=out->error_code_start+code_pc;
      return code_status;
     }
    }
