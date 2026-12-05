@@ -119,3 +119,15 @@ jobs:
           name: tracezero-fuzz-smoke-${{ github.run_id }}
           path: artifacts/
           if-no-files-found: warn
+
+  jvm-parser:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source snapshot
+        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" | tar -xz --strip-components=1
+      - name: Configure JVM parser
+        run: cmake -S parser/jvm -B build-jvm -DTZ_ENABLE_SANITIZERS=ON
+      - name: Build JVM parser
+        run: cmake --build build-jvm --parallel
+      - name: Test JVM parser
+        run: ctest --test-dir build-jvm --output-on-failure
