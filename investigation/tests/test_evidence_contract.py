@@ -39,6 +39,9 @@ def test_ten_contract_examples_valid_and_invalid():
         assert validate_record(read(name)) == [], name
     for name in invalid:
         assert validate_record(read(name)), name
+    ongoing = {**read("valid_investigation.json"), "status": "running"}
+    ongoing.pop("ended_at")
+    assert validate_record(ongoing) == []
 
 def test_verified_model_hypothesis_requires_parser_or_experiment_support():
     parser = read("valid_parser.json")
