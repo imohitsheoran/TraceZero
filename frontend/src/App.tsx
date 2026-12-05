@@ -110,7 +110,8 @@ export default function App() {
     setBusy(true); setError('');
     try {
       const body = new FormData(); body.append('file', file);
-      const response = await fetch(`${API_BASE}/v1/bytebr/class`, { method: 'POST', body, credentials: 'include' });
+      const endpoint = report?.artifactKind === 'ZIP / JAR archive' ? '/v1/bytebr/jar' : '/v1/bytebr/class';
+      const response = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', body, credentials: 'include' });
       if (!response.ok) throw new Error(`ByteBr conversion returned HTTP ${response.status}`);
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
@@ -163,7 +164,7 @@ export default function App() {
           </section>
           <div className="notice"><b>Safety boundary</b><span>TraceZero does not execute uploaded artifacts. Reproduction is marked “not run” until a separately reviewed sandbox is available.</span></div>
         </>}
-        {active === 'evidence' && <><div className="page-heading"><div><span className="eyebrow">TRACEABLE FINDINGS</span><h1>Evidence viewer</h1><p>Every observation retains its artifact fingerprint and provenance.</p></div>{report && <div className="header-actions"><button className="secondary" onClick={() => downloadEvidence(report.artifactName, report)}>↓ Export JSON</button>{report.artifactKind === 'Java class file' && API_BASE && <button className="secondary" disabled={busy} onClick={downloadByteBr}>{busy ? 'Converting…' : '↓ Download ByteBr'}</button>}</div>}</div>
+        {active === 'evidence' && <><div className="page-heading"><div><span className="eyebrow">TRACEABLE FINDINGS</span><h1>Evidence viewer</h1><p>Every observation retains its artifact fingerprint and provenance.</p></div>{report && <div className="header-actions"><button className="secondary" onClick={() => downloadEvidence(report.artifactName, report)}>↓ Export JSON</button>{['Java class file', 'ZIP / JAR archive'].includes(report.artifactKind) && API_BASE && <button className="secondary" disabled={busy} onClick={downloadByteBr}>{busy ? 'Converting…' : '↓ Download ByteBr'}</button>}</div>}</div>
           {report && <section className="panel"><div className="report-head"><div><h2>{report.artifactName}</h2><p>{report.artifactKind} · {report.status}</p></div><span className="neutral-pill">NOT A FINAL REPORT</span></div><div className="hash-line"><span>SHA-256</span><code>{report.artifactSha256}</code></div>
             <div className="evidence-toolbar"><b>{report.evidence.length} evidence record(s)</b><input aria-label="Filter evidence" placeholder="Filter evidence…" value={query} onChange={e => setQuery(e.target.value)} /></div>
             {evidence.map(item => <article className="evidence-card" key={item.id}><div className="evidence-top"><b>{item.kind.replaceAll('_', ' ')}</b><span className={item.verified ? 'verified-pill' : 'hypothesis-pill'}>{item.verified ? 'Verified parser fact' : 'Unverified observation'}</span></div><p>{item.claim}</p><div className="evidence-meta"><span>Source: {item.source}</span><span>Offset: {item.provenance.offset}</span><span>ID: {item.id}</span></div></article>)}
