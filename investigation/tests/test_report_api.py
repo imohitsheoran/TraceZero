@@ -143,3 +143,18 @@ def test_bytebr_api_convert_verify_and_restore_round_trip(tmp_path):
     )
     assert restored.status_code == 200
     assert restored.content == original
+
+
+
+def test_report_endpoint_rejects_oversized_json_body():
+    from tracezero.api import MAX_REPORT_REQUEST_BYTES
+
+    body = b'{"investigation":{},"evidence":[],"padding":"' + (
+        b"x" * (MAX_REPORT_REQUEST_BYTES + 1)
+    ) + b'"}'
+    response = client.post(
+        "/v1/reports",
+        content=body,
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 413
