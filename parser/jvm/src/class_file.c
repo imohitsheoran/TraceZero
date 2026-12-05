@@ -123,6 +123,15 @@ static int validate_cp(const TzJvmClass *c) {
 }
 
 
+static int cp_member_name_equals(const TzJvmClass *c,uint16_t ref,const char *name) {
+ const TzJvmCpEntry *entry,*nt;
+ if(!cp_index_ok(c,ref,0u))return 0;
+ entry=&c->constant_pool[ref];
+ if(entry->tag!=9u&&entry->tag!=10u&&entry->tag!=11u)return 0;
+ if(!cp_index_ok(c,entry->b,12u))return 0;
+ nt=&c->constant_pool[entry->b];
+ return cp_utf8_equals(c,nt->a,name);
+}
 static int cp_utf8_equals(const TzJvmClass *c,uint16_t ix,const char *s) {
  size_t n=strlen(s);
  return cp_index_ok(c,ix,1u)&&c->constant_pool[ix].length==n&&
@@ -698,9 +707,19 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
    } else if(!cp_index_ok(cf,ix,10u) &&
              !(cf->major_version>=52u && cp_index_ok(cf,ix,11u))) ok=0;
   }
-  if(op==0xb9u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,11u)||v->code[pc+2]==0u||v->code[pc+3]!=0u)ok=0;}
-  if(op==0xbau){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,18u)||v->code[pc+2]!=0u||v->code[pc+3]!=0u)ok=0;}
-  if(op==0xbb||op==0xbd||op==0xc0||op==0xc1){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,7u))ok=0;}
+  if(op==0xb9u){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(cf->major_version<49u||!cp_index_ok(cf,ix,11u)||v->code[pc+2]==0u||v->code[pc+3]!=0u)ok=0;}
+  if(op==0xbau){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(cf->major_version<51u||!cp_index_ok(cf,ix,18u)||v->code[pc+2]!=0u||v->code[pc+3]!=0u)ok=0;}
+  if(op==0xbb||op==0xbd||op==0xc0||op==0xc1){uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1]);if(!cp_index_ok(cf,ix,7u))ok=0;
+   else if(op==0xbbu){const TzJvmCpEntry *class_name=&cf->constant_pool[cf->constant_pool[ix].a];if(class_name->length&&class_name->bytes[0]=='[')ok=0;}
+  }
+  if(op>=0xb6u&&op<=0xb8u) {
+   uint16_t ix=(uint16_t)((v->code[pc]<<8)|v->code[pc+1u]);
+   if(cp_member_name_equals(cf,ix,"<clinit>"))ok=0;
+   if(op==0xb6u&&cp_member_name_equals(cf,ix,"<init>"))ok=0;
+   if(op==0xb7u&&cp_member_name_equals(cf,ix,"<init>")&&
+      (!cp_index_ok(cf,ix,10u)||!valid_member_descriptor(cf,cf->constant_pool[cf->constant_pool[ix].b].b,1)))ok=0;
+   if(op==0xb8u&&cp_member_name_equals(cf,ix,"<init>"))ok=0;
+  }
   if(op==0xbc&&(v->code[pc]<4u||v->code[pc]>11u))ok=0;
   if(!validate_local_operands(v,op,pc))ok=0;
   if(op==0xb9u&&ok) {
