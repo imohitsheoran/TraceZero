@@ -21,14 +21,59 @@ static int parse_attributes(Reader *r,TzJvmClass *c,uint16_t count,TzJvmAttribut
  }
  *out=a; return !r->err;
 }
-static int parse_members(Reader *r,TzJvmClass *c,uint16_t count,TzJvmMember **out) {
+static int descriptor_type(const uint8_t *p,size_t n,size_t *pos,int allow_void) {
+ size_t arrays=0u;
+ while(*pos<n&&p[*pos]=='['){arrays++;(*pos)++;}
+ if(arrays>255u||*pos>=n)return 0;
+ switch(p[*pos]){
+ case 'B':case 'C':case 'D':case 'F':case 'I':case 'J':case 'S':case 'Z':
+  (*pos)++;return 1;
+ case 'V':
+  if(allow_void&&arrays==0u){(*pos)++;return 1;}return 0;
+ case 'L':{
+  size_t start;
+  (*pos)++;start=*pos;
+  while(*pos<n&&p[*pos]!=';'){
+   uint8_t ch=p[*pos];
+   if(ch=='.'||ch=='['||ch=='('||ch==')')return 0;
+   (*pos)++;
+  }
+  if(*pos==start||*pos>=n)return 0;
+  (*pos)++;return 1;
+ }
+ default:return 0;
+ }
+}
+int tz_jvm_validate_descriptor(const uint8_t *p,size_t n,int is_method) {
+ size_t pos=0u;unsigned slots=0u;
+ if(!p||n==0u)return 0;
+ if(is_method){
+  if(p[pos++]!='(')return 0;
+  while(pos<n&&p[pos]!=')'){
+   size_t before=pos;
+   if(!descriptor_type(p,n,&pos,0))return 0;
+   slots+=(p[before]=='J'||p[before]=='D')?2u:1u;
+   if(slots>255u)return 0;
+  }
+  if(pos>=n||p[pos++]!=')')return 0;
+  if(!descriptor_type(p,n,&pos,1))return 0;
+ }else if(!descriptor_type(p,n,&pos,0))return 0;
+ return pos==n;
+}
+static int valid_member_descriptor(const TzJvmClass *c,uint16_t index,int is_method) {
+ const TzJvmCpEntry *e;
+ if(!cp_index_ok(c,index,1u))return 0;
+ e=&c->constant_pool[index];
+ return tz_jvm_validate_descriptor(e->bytes,e->length,is_method);
+}
+static int parse_members(Reader *r,TzJvmClass *c,uint16_t count,TzJvmMember **out,int is_method) {
  uint16_t i; TzJvmMember *m=NULL;
  if(count>TZ_JVM_MAX_MEMBERS)return 0;
  if(count){m=(TzJvmMember*)calloc(count,sizeof(*m));if(!m)return 0;}
  for(i=0;i<count;i++){
   m[i].access_flags=rd_u16be(r);m[i].name_index=rd_u16be(r);
   m[i].descriptor_index=rd_u16be(r);m[i].attribute_count=rd_u16be(r);
-  if(!cp_index_ok(c,m[i].name_index,1u)||!cp_index_ok(c,m[i].descriptor_index,1u)||
+  if(!cp_index_ok(c,m[i].name_index,1u)||!valid_member_descriptor(c,m[i].descriptor_index,is_method)||
      !parse_attributes(r,c,m[i].attribute_count,&m[i].attributes)){
    uint16_t j;for(j=0;j<=i;j++)free(m[j].attributes);free(m);return 0;
   }
@@ -104,9 +149,9 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
  if(out->interface_count){out->interfaces=(uint16_t*)calloc(out->interface_count,sizeof(uint16_t));if(!out->interfaces)return fail(out,TZ_JVM_E_LIMIT,&r);}
  for(i=0;i<out->interface_count;i++){out->interfaces[i]=rd_u16be(&r);if(!cp_index_ok(out,out->interfaces[i],7u))return fail(out,TZ_JVM_E_STRUCTURE,&r);}
  out->fields_count=rd_u16be(&r);
- if(!parse_members(&r,out,out->fields_count,&out->fields))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ if(!parse_members(&r,out,out->fields_count,&out->fields,0))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  out->methods_count=rd_u16be(&r);
- if(!parse_members(&r,out,out->methods_count,&out->methods))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ if(!parse_members(&r,out,out->methods_count,&out->methods,1))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  out->attributes_count=rd_u16be(&r);
  if(!parse_attributes(&r,out,out->attributes_count,&out->attributes))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  if(r.err||r.pos!=r.len)return fail(out,TZ_JVM_E_BOUNDS,&r);
