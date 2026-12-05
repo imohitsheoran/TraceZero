@@ -8,6 +8,13 @@ OPCODE_HINTS = {
     "ArithmeticException": ("idiv", "ldiv", "irem", "lrem"),
     "ClassCastException": ("checkcast",),
     "NegativeArraySizeException": ("newarray", "anewarray"),
+    "ArrayStoreException": ("aastore",),
+    "IllegalMonitorStateException": ("monitorexit", "monitorenter"),
+    "NoSuchMethodError": ("invokevirtual", "invokespecial", "invokestatic", "invokeinterface", "invokedynamic"),
+    "AbstractMethodError": ("invokevirtual", "invokeinterface"),
+    "NoSuchFieldError": ("getfield", "putfield", "getstatic", "putstatic"),
+    "IncompatibleClassChangeError": ("invokevirtual", "invokespecial", "invokestatic", "invokeinterface", "getfield", "putfield", "getstatic", "putstatic"),
+    "UnsatisfiedLinkError": ("invokevirtual", "invokespecial", "invokestatic"),
 }
 
 
