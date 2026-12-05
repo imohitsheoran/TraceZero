@@ -34,6 +34,7 @@ int tz_jvm_validate_descriptor(const uint8_t *descriptor,size_t length,int is_me
 int tz_jvm_cp_utf8_decode(const TzJvmClass *cf,uint16_t index,char *out,size_t capacity,size_t *out_length,int *is_hex);
 TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribute *attribute,TzJvmCodeView *out);
 TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *view);
+int tz_jvm_validate_stack_map_table(const TzJvmClass *cf,const TzJvmAttribute *attribute,const TzJvmCodeView *code);
 void tz_jvm_class_free(TzJvmClass *cf);
 const char *tz_jvm_status_name(TzJvmStatus status);
 #ifdef __cplusplus
