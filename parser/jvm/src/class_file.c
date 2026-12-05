@@ -78,7 +78,40 @@ TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out
  out->status=status;out->error_offset=offset;
  return status;
 }
-void tz_jvm_class_free(TzJvmClass *c) {
+
+TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribute *a,TzJvmCodeView *out) {
+ Reader r;uint16_t i;uint32_t n;size_t end;
+ if(!cf||!a||!out||!cf->source||a->data_offset>cf->source_length||
+    a->length>cf->source_length-a->data_offset) return TZ_JVM_E_ARGUMENT;
+ memset(out,0,sizeof(*out));
+ if(!cp_index_ok(cf,a->name_index,1u))return TZ_JVM_E_STRUCTURE;
+ {
+  const TzJvmCpEntry *name=&cf->constant_pool[a->name_index];
+  static const uint8_t code_name[]={'C','o','d','e'};
+  if(name->length!=4u||memcmp(name->bytes,code_name,4u)!=0)return TZ_JVM_E_ARGUMENT;
+ }
+ r=rd_init(cf->source+a->data_offset,a->length);
+ out->max_stack=rd_u16be(&r);out->max_locals=rd_u16be(&r);n=rd_u32be(&r);
+ if(n>65535u||n>r.len-r.pos)return TZ_JVM_E_STRUCTURE;
+ out->code_length=n;out->code=rd_bytes(&r,n);
+ out->exception_count=rd_u16be(&r);out->exception_table_offset=a->data_offset+r.pos;
+ for(i=0;i<out->exception_count;i++){
+  uint16_t start=rd_u16be(&r),finish=rd_u16be(&r),handler=rd_u16be(&r),catch_type=rd_u16be(&r);
+  if(start>=finish||finish>out->code_length||handler>=out->code_length||
+     (catch_type&&!cp_index_ok(cf,catch_type,7u)))return TZ_JVM_E_STRUCTURE;
+ }
+ out->nested_attribute_count=rd_u16be(&r);
+ out->nested_attributes_offset=a->data_offset+r.pos;
+ for(i=0;i<out->nested_attribute_count;i++){
+  uint16_t name_index=rd_u16be(&r);uint32_t length=rd_u32be(&r);
+  if(!cp_index_ok(cf,name_index,1u)||length>r.len-r.pos)return TZ_JVM_E_STRUCTURE;
+  (void)rd_bytes(&r,length);
+ }
+ end=r.pos;
+ if(r.err||end!=r.len)return TZ_JVM_E_STRUCTURE;
+ return TZ_JVM_OK;
+}
+\nvoid tz_jvm_class_free(TzJvmClass *c) {
  uint16_t i;if(!c)return;
  for(i=0;i<c->fields_count;i++)free(c->fields[i].attributes);
  for(i=0;i<c->methods_count;i++)free(c->methods[i].attributes);
