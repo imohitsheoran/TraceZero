@@ -458,7 +458,7 @@ static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m) 
 }
 
 static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClass *out) {
- Reader r;uint32_t magic;uint16_t i;
+ Reader r;uint32_t magic;uint16_t i;TzJvmStatus code_status;size_t code_pc=0u;
  if(!out||(!data&&length))return TZ_JVM_E_ARGUMENT;
  memset(out,0,sizeof(*out));r=rd_init(data,length);
  magic=rd_u32be(&r);if(r.err)return fail(out,TZ_JVM_E_BOUNDS,&r);
@@ -507,9 +507,21 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
    if(name->length==4u&&memcmp(name->bytes,"Code",4u)==0) {
     TzJvmCodeView view;
     code_count++;
-    if(code_count>1u||tz_jvm_decode_code_attribute(out,a,&view)!=TZ_JVM_OK||
-       tz_jvm_validate_bytecode(out,&view)!=TZ_JVM_OK)
-     return fail(out,TZ_JVM_E_STRUCTURE,&r);
+    if(code_count>1u) {
+     code_status=fail(out,TZ_JVM_E_STRUCTURE,&r);out->error_member_index=i;
+     out->error_stage=1u;out->error_offset=a->data_offset;return code_status;
+    }
+    code_status=tz_jvm_decode_code_attribute(out,a,&view);
+    if(code_status!=TZ_JVM_OK) {
+     code_status=fail(out,TZ_JVM_E_STRUCTURE,&r);out->error_member_index=i;
+     out->error_stage=1u;out->error_offset=a->data_offset;return code_status;
+    }
+    code_status=validate_bytecode_internal(out,&view,&code_pc);
+    if(code_status!=TZ_JVM_OK) {
+     code_status=fail(out,TZ_JVM_E_STRUCTURE,&r);out->error_member_index=i;
+     out->error_stage=2u;out->error_offset=(size_t)(view.code-out->source)+code_pc;
+     return code_status;
+    }
    }
   }
   if((out->methods[i].access_flags&0x0500u)!=0u) {
@@ -524,13 +536,13 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
 }
 
 TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out) {
- TzJvmStatus status;size_t offset;
+ TzJvmStatus status;size_t offset;uint16_t member;uint8_t stage;
  if(!out)return TZ_JVM_E_ARGUMENT;
  status=parse_class_inner(data,length,out);
  if(status==TZ_JVM_OK)return status;
- offset=out->error_offset;
+ offset=out->error_offset;member=out->error_member_index;stage=out->error_stage;
  tz_jvm_class_free(out);
- out->status=status;out->error_offset=offset;
+ out->status=status;out->error_offset=offset;out->error_member_index=member;out->error_stage=stage;
  return status;
 }
 
