@@ -39,9 +39,9 @@ export default function App() {
         verified: false, provenance: { artifact_sha256: digest, offset: '0x0' }
       }];
       let status = 'Header check only';
-      if (API_BASE && (artifactKind === 'Java class file' || artifactKind === 'JVM diagnostic artifact')) {
+      if (API_BASE && ['Java class file', 'ZIP / JAR archive', 'JVM diagnostic artifact'].includes(artifactKind)) {
         const body = new FormData(); body.append('file', file);
-        const endpoint = artifactKind === 'Java class file' ? '/v1/inspect/class' : '/v1/inspect/stacktrace';
+        const endpoint = artifactKind === 'Java class file' ? '/v1/inspect/class' : artifactKind === 'ZIP / JAR archive' ? '/v1/inspect/jar' : '/v1/inspect/stacktrace';
         const response = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', body, credentials: 'include' });
         if (!response.ok) throw new Error(`Parser API returned HTTP ${response.status}`);
         const parsed = await response.json();
@@ -49,6 +49,21 @@ export default function App() {
           facts = [{ id: `parser-${digest.slice(0, 12)}`, kind: 'observation',
             claim: `Parser accepted class ${String(parsed.class?.name ?? '(unnamed)')} and returned structural facts`,
             source: 'parser', verified: true, provenance: { artifact_sha256: digest, offset: '0x0' } }];
+        } else if (artifactKind === 'ZIP / JAR archive') {
+          facts = (parsed.entries ?? []).map((entry: { path?: string; kind?: string; sha256?: string; class_name?: string; class_version?: number; method_count?: number; field_count?: number; parse_error?: string }, index: number) => ({
+            id: `jar-entry-${index + 1}-${digest.slice(0, 8)}`,
+            kind: entry.kind === 'class' ? 'class_entry' : 'resource_entry',
+            claim: entry.parse_error
+              ? `Class entry ${String(entry.path)} could not be parsed: ${entry.parse_error}`
+              : entry.kind === 'class'
+                ? `Parsed ${String(entry.class_name ?? entry.path)} (class version ${String(entry.class_version ?? '?')}, ${String(entry.method_count ?? 0)} methods, ${String(entry.field_count ?? 0)} fields)`
+                : `Archive resource ${String(entry.path)} fingerprinted`,
+            source: 'parser', verified: !entry.parse_error,
+            provenance: { artifact_sha256: digest, offset: `zip:${String(entry.path ?? index)}` }
+          }));
+          if (!facts.length) facts = [{ id: `jar-empty-${digest.slice(0, 8)}`, kind: 'observation',
+            claim: 'JAR archive contains no regular file entries', source: 'parser', verified: true,
+            provenance: { artifact_sha256: digest, offset: '0x0' } }];
         } else {
           const extracted: EvidenceReport['evidence'] = [];
           for (const [index, exception] of (parsed.exceptions ?? []).entries()) {
@@ -64,7 +79,7 @@ export default function App() {
                 provenance: { artifact_sha256: digest, offset: `line:${String(frame.raw_line_no ?? 0)}` } });
             }
           }
-          for (const [index, thread] of (parsed.threads ?? []).entries()) {
+          for (const [index, thread] of [...(parsed.threads ?? []), ...(parsed.thread?.entries ?? [])].entries()) {
             extracted.push({ id: `thread-${index + 1}-${digest.slice(0, 8)}`, kind: 'thread',
               claim: String(thread.header ?? thread.raw ?? 'JVM thread record'),
               source: 'parser', verified: true,
