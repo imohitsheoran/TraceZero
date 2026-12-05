@@ -131,6 +131,24 @@ export default function App() {
     } finally { setBusy(false); }
   }
 
+  async function restoreByteBr() {
+    if (!file || !API_BASE) return;
+    setBusy(true); setError('');
+    try {
+      const body = new FormData(); body.append('file', file);
+      const response = await fetch(`${API_BASE}/v1/bytebr/restore`, { method: 'POST', body, credentials: 'include' });
+      if (!response.ok) throw new Error(`ByteBr restore returned HTTP ${response.status}`);
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = `restored-${file.name.replace(/\\.ByteBr$/i, '')}`;
+      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'ByteBr restore failed.');
+    } finally { setBusy(false); }
+  }
+
   function chooseFile(next: File | undefined) {
     if (!next) return;
     setFile(next); setReport(null); setError(''); setActive('upload');
@@ -171,7 +189,7 @@ export default function App() {
           </section>
           <div className="notice"><b>Safety boundary</b><span>TraceZero does not execute uploaded artifacts. Reproduction is marked “not run” until a separately reviewed sandbox is available.</span></div>
         </>}
-        {active === 'evidence' && <><div className="page-heading"><div><span className="eyebrow">TRACEABLE FINDINGS</span><h1>Evidence viewer</h1><p>Every observation retains its artifact fingerprint and provenance.</p></div>{report && <div className="header-actions"><button className="secondary" onClick={() => downloadEvidence(report.artifactName, report)}>↓ Export JSON</button>{['Java class file', 'ZIP / JAR archive'].includes(report.artifactKind) && API_BASE && <button className="secondary" disabled={busy} onClick={downloadByteBr}>{busy ? 'Converting…' : '↓ Download ByteBr'}</button>}</div>}</div>
+        {active === 'evidence' && <><div className="page-heading"><div><span className="eyebrow">TRACEABLE FINDINGS</span><h1>Evidence viewer</h1><p>Every observation retains its artifact fingerprint and provenance.</p></div>{report && <div className="header-actions"><button className="secondary" onClick={() => downloadEvidence(report.artifactName, report)}>↓ Export JSON</button>{['Java class file', 'ZIP / JAR archive'].includes(report.artifactKind) && API_BASE && <button className="secondary" disabled={busy} onClick={downloadByteBr}>{busy ? 'Converting…' : '↓ Download ByteBr'}</button>}{report.artifactKind === 'ByteBr package' && API_BASE && <button className="secondary" disabled={busy} onClick={restoreByteBr}>{busy ? 'Restoring…' : '↓ Restore original'}</button>}</div>}</div>
           {report && <section className="panel"><div className="report-head"><div><h2>{report.artifactName}</h2><p>{report.artifactKind} · {report.status}</p></div><span className="neutral-pill">NOT A FINAL REPORT</span></div><div className="hash-line"><span>SHA-256</span><code>{report.artifactSha256}</code></div>
             <div className="evidence-toolbar"><b>{report.evidence.length} evidence record(s)</b><input aria-label="Filter evidence" placeholder="Filter evidence…" value={query} onChange={e => setQuery(e.target.value)} /></div>
             {evidence.map(item => <article className="evidence-card" key={item.id}><div className="evidence-top"><b>{item.kind.replaceAll('_', ' ')}</b><span className={item.verified ? 'verified-pill' : 'hypothesis-pill'}>{item.verified ? 'Verified parser fact' : 'Unverified observation'}</span></div><p>{item.claim}</p><div className="evidence-meta"><span>Source: {item.source}</span><span>Offset: {item.provenance.offset}</span><span>ID: {item.id}</span></div></article>)}
