@@ -6,7 +6,7 @@ Status is evidence-based. A task is not complete until all its acceptance criter
 |---|---|---|---|
 | P01 Foundation | Complete | Monorepo, pinned direct dependencies, C/Python/frontend CI, clean-machine script, Gitleaks, local Docker Compose, 20 Java sources/80 generated class files, browser-local storage/export | Repository-level GitHub secret-scanning toggle not independently inspected; browser parser/WASM integration is a later task |
 | P02 Evidence | Complete | Draft 2020-12 evidence/investigation/report schemas, version-aware validator CLI, generated Python/TS models, 10+ fixtures, 3 end-to-end examples | None for P02 acceptance; maintain backward compatibility on schema changes |
-| P03 ByteBr | Partial | Java spec/schema, fixed footer, canonical content hash, compressed original blob | Full attribute schema, Hello World golden .ByteBr, compatibility/error matrix |
+| P03 ByteBr | Complete | Java v1.0 spec/schema, fixed footer, canonical hash, MUTF-8 fallback, resolved instruction schema, stable IDs, Hello World binary artifact and parser/Finder contract review | Writer migration remains P06; P03 acceptance complete |
 | P04 C core | Partial | Bounds-checked Reader, arena, vector, SHA-256, MUTF-8, fuzz targets; ASan/UBSan tests | strbuf/hashmap/diagnostics/canonical JSON, 100+ unit tests, 30m fuzz run |
 | P05 JVM parser | Partial | Constant pool, class/field/method parsing, Code, Exceptions, line table, bytecode decode | Full descriptors/modern attributes, javap differential, 10k JDK classes, 4h fuzz |
 | P06 ByteBr CLI | Partial | tz-parse/tz-restore/tz-verify; class/JAR archive restoration; ZIP path/size guards | ZIP bomb tests, jar metadata fidelity, deterministic goldens, overwrite/extension matrix |
