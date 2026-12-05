@@ -24,14 +24,17 @@ typedef struct {
  uint16_t *interfaces;
  TzJvmMember *fields,*methods;
  TzJvmAttribute *attributes;
- const uint8_t *source; size_t source_length;\n size_t bytes_consumed;
+ const uint8_t *source; size_t source_length;
+ size_t bytes_consumed;
  TzJvmStatus status;
  size_t error_offset;
 } TzJvmClass;
 TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out);
 int tz_jvm_validate_descriptor(const uint8_t *descriptor,size_t length,int is_method);
-int tz_jvm_cp_utf8_decode(const TzJvmClass *cf,uint16_t index,char *out,size_t capacity,size_t *out_length,int *is_hex);\nTzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribute *attribute,TzJvmCodeView *out);
-TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *view);\nvoid tz_jvm_class_free(TzJvmClass *cf);
+int tz_jvm_cp_utf8_decode(const TzJvmClass *cf,uint16_t index,char *out,size_t capacity,size_t *out_length,int *is_hex);
+TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribute *attribute,TzJvmCodeView *out);
+TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *view);
+void tz_jvm_class_free(TzJvmClass *cf);
 const char *tz_jvm_status_name(TzJvmStatus status);
 #ifdef __cplusplus
 }
