@@ -645,14 +645,15 @@ static int validate_local_operands(const TzJvmCodeView *v,uint8_t op,size_t pc) 
  }
  return 1;
 }
-TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v) {
- uint8_t *boundary; size_t pc=0u; int ok=1;
+static TzJvmStatus validate_bytecode_internal(const TzJvmClass *cf,const TzJvmCodeView *v,size_t *error_pc) {
+ uint8_t *boundary; size_t pc=0u,bad_pc=0u; int ok=1;
+ if(error_pc)*error_pc=0u;
  if(!cf||!v||!v->code||v->code_length==0u||v->code_length>65535u)return TZ_JVM_E_ARGUMENT;
  boundary=(uint8_t*)calloc((size_t)v->code_length+1u,1u);
  if(!boundary)return TZ_JVM_E_LIMIT;
  while(pc<v->code_length&&ok) {
   size_t start=pc; uint8_t op=v->code[pc++]; size_t need=0u;
-  boundary[start]=1u;
+  bad_pc=start;boundary[start]=1u;
   if(op<=0x0fu || op==0x11u || (op>=0x1au&&op<=0x83u) ||
      (op>=0x85u&&op<=0x98u) || (op>=0xac&&op<=0xb1u) ||
      (op>=0xbe&&op<=0xc3u) || op==0x00u || op==0x01u || op==0x10u ||
@@ -762,7 +763,7 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
   }
  }
  /* Validate all short and wide branch destinations against instruction boundaries. */
- if(ok){pc=0u;while(pc<v->code_length){uint8_t op=v->code[pc];size_t start=pc;int32_t rel=0;size_t len=1u;
+ if(ok){pc=0u;while(pc<v->code_length){uint8_t op=v->code[pc];size_t start=pc;int32_t rel=0;size_t len=1u;bad_pc=start;
   if(op>=0x99u&&op<=0xa8u){rel=(int16_t)((v->code[pc+1]<<8)|v->code[pc+2]);len=3u;}
   else if(op==0xc6u||op==0xc7u){rel=(int16_t)((v->code[pc+1]<<8)|v->code[pc+2]);len=3u;}
   else if(op==0xc8u||op==0xc9u){rel=(int32_t)((uint32_t)v->code[pc+1]<<24|(uint32_t)v->code[pc+2]<<16|(uint32_t)v->code[pc+3]<<8|v->code[pc+4]);len=5u;}
@@ -781,7 +782,10 @@ TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v
   if(len==1u&&op==0xab){size_t pad=(4u-((pc+1u)&3u))&3u;size_t q=pc+1u+pad;int32_t n=(int32_t)((uint32_t)v->code[q+4]<<24|(uint32_t)v->code[q+5]<<16|(uint32_t)v->code[q+6]<<8|v->code[q+7]);len=1u+pad+8u+(size_t)n*8u;}
   pc+=len;
  }}
- free(boundary);return ok?TZ_JVM_OK:TZ_JVM_E_STRUCTURE;
+ free(boundary);if(error_pc&&!ok)*error_pc=bad_pc;return ok?TZ_JVM_OK:TZ_JVM_E_STRUCTURE;
+}
+TzJvmStatus tz_jvm_validate_bytecode(const TzJvmClass *cf,const TzJvmCodeView *v) {
+ return validate_bytecode_internal(cf,v,NULL);
 }
 
 void tz_jvm_class_free(TzJvmClass *c) {
