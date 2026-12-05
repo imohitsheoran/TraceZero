@@ -191,6 +191,48 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
  (void)len;
  return 1; /* Unknown attributes are deliberately opaque. */
 }
+static int stack_map_verification_type(Reader *r,const TzJvmClass *cf,const TzJvmCodeView *code) {
+ uint8_t tag=rd_u1(r);
+ if(tag<=6u)return !r->err;
+ if(tag==7u)return cp_index_ok(cf,rd_u16be(r),7u)&&!r->err;
+ if(tag==8u) {
+  uint16_t offset=rd_u16be(r);
+  return !r->err&&offset<code->code_length&&code->code[offset]==0xbbu;
+ }
+ return 0;
+}
+static int validate_stack_map_table(const TzJvmClass *cf,const TzJvmAttribute *a,
+                                    const TzJvmCodeView *code) {
+ Reader r;uint16_t count,i;int64_t previous=-1;
+ if(!cf||!a||!code||a->data_offset>cf->source_length||
+    a->length>cf->source_length-a->data_offset)return 0;
+ r=rd_init(cf->source+a->data_offset,a->length);
+ count=rd_u16be(&r);
+ for(i=0;i<count;i++) {
+  uint8_t frame=rd_u1(&r);uint16_t delta=0u,j,locals=0u,stack=0u;
+  if(frame<=63u)delta=frame;
+  else if(frame<=127u) {
+   delta=(uint16_t)(frame-64u);
+   if(!stack_map_verification_type(&r,cf,code))return 0;
+  } else if(frame==247u) {
+   delta=rd_u16be(&r);
+   if(!stack_map_verification_type(&r,cf,code))return 0;
+  } else if(frame>=248u&&frame<=251u)delta=rd_u16be(&r);
+  else if(frame>=252u&&frame<=254u) {
+   delta=rd_u16be(&r);locals=(uint16_t)(frame-251u);
+   for(j=0;j<locals;j++)if(!stack_map_verification_type(&r,cf,code))return 0;
+  } else if(frame==255u) {
+   delta=rd_u16be(&r);locals=rd_u16be(&r);
+   for(j=0;j<locals;j++)if(!stack_map_verification_type(&r,cf,code))return 0;
+   stack=rd_u16be(&r);
+   for(j=0;j<stack;j++)if(!stack_map_verification_type(&r,cf,code))return 0;
+  } else return 0;
+  if(r.err)return 0;
+  previous+=((int64_t)delta+1);
+  if(previous<0||(uint64_t)previous>=code->code_length)return 0;
+ }
+ return !r.err&&r.pos==r.len;
+}
 static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m) {
  uint16_t i;
  for(i=0;i<m->attribute_count;i++)
@@ -304,6 +346,8 @@ TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribu
   nested.data_offset=a->data_offset+r.pos;
   if(!cp_index_ok(cf,nested.name_index,1u)||length>r.len-r.pos||
      !validate_fixed_attribute(cf,&nested))return TZ_JVM_E_STRUCTURE;
+  if(cp_utf8_equals(cf,nested.name_index,"StackMapTable")&&
+     !validate_stack_map_table(cf,&nested,out))return TZ_JVM_E_STRUCTURE;
   (void)rd_bytes(&r,length);
  }
  end=r.pos;
