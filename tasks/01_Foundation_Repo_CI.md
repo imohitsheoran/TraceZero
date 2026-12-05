@@ -16,7 +16,7 @@ The default MVP is browser-first and requires no paid API server, database, Redi
 - [x] Browser-local storage/hash/evidence export scaffold; no default API upload.
 - [x] Fresh-machine build/test under 15 minutes: documented verification script completed in 27.5 seconds on GitHub runner (workflow run 47531616202).
 - [x] Frontend CI job green: pnpm install, production build and ESLint passed.
-- [ ] Pinned Gitleaks CI scan green; GitHub repository-level secret-scanning setting is not exposed by the current integration.
+- [x] Pinned Gitleaks CI secret scan passed (workflow run 47531702453); repository-level GitHub setting remains separately unverified.
 - [ ] At least one reviewer process demonstrated on a PR.
 
 ## Verified CI evidence
