@@ -200,6 +200,7 @@ int main(int argc,char **argv){
   assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_OK);
   invokeinterface_ok[3]=2;
   assert(tz_jvm_validate_bytecode(&fake,&invoke_view)==TZ_JVM_E_STRUCTURE);
+  cp[6].tag=10;
   {
    uint8_t invokespecial_init[]={0xb7,0,6,0x57,0xb1};
    uint8_t new_array_class[]={0xbb,0,1,0xb1};
