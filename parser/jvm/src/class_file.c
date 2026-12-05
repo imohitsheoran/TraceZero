@@ -457,6 +457,7 @@ static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m) 
  return 1;
 }
 
+static TzJvmStatus validate_bytecode_internal(const TzJvmClass *cf,const TzJvmCodeView *view,size_t *error_pc);
 static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClass *out) {
  Reader r;uint32_t magic;uint16_t i;TzJvmStatus code_status;size_t code_pc=0u;
  if(!out||(!data&&length))return TZ_JVM_E_ARGUMENT;
