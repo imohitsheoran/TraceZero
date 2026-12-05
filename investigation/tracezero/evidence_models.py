@@ -28,7 +28,7 @@ class InvestigationRecord(TypedDict):
     module_versions: dict[str, object]
     status: Literal["created", "running", "completed", "failed"]
     started_at: str
-    ended_at: str | None
+    ended_at: NotRequired[str | None]
     limitations: list[str]
 
 class ReportRecord(TypedDict):
