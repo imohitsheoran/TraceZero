@@ -94,3 +94,34 @@ def test_markdown_report_endpoint_returns_markdown():
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/markdown")
     assert "# TraceZero Investigation Report" in response.text
+
+def test_bytebr_api_convert_verify_and_restore_round_trip(tmp_path):
+    import hashlib
+    import subprocess
+
+    source = tmp_path / "ApiByteBr.java"
+    source.write_text("public class ApiByteBr { public int value() { return 9; } }", encoding="utf-8")
+    subprocess.run(["javac", "-g", "-d", str(tmp_path), str(source)], check=True, capture_output=True)
+    original = (tmp_path / "ApiByteBr.class").read_bytes()
+
+    converted = client.post(
+        "/v1/bytebr/class",
+        files={"file": ("ApiByteBr.class", original, "application/java-vm")},
+    )
+    assert converted.status_code == 200
+    assert converted.headers["content-type"].startswith("application/vnd.tracezero.bytebr")
+
+    verified = client.post(
+        "/v1/bytebr/verify",
+        files={"file": ("ApiByteBr.ByteBr", converted.content, "application/octet-stream")},
+    )
+    assert verified.status_code == 200
+    assert verified.json()["ok"] is True
+    assert verified.json()["original_sha256"] == hashlib.sha256(original).hexdigest()
+
+    restored = client.post(
+        "/v1/bytebr/restore",
+        files={"file": ("ApiByteBr.ByteBr", converted.content, "application/octet-stream")},
+    )
+    assert restored.status_code == 200
+    assert restored.content == original
