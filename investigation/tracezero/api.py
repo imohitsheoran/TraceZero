@@ -6,6 +6,10 @@ from .evidence import validate_records
 from .report import build_report, build_tzpkg, render_html, verify_tzpkg
 import hashlib
 import json
+import io
+import stat
+import zipfile
+from pathlib import PurePosixPath
 
 app=FastAPI(title="TraceZero API",version="0.2.0")
 
@@ -20,6 +24,63 @@ async def inspect_class(file:UploadFile=File(...)):
     try:parsed=parse_class(data)
     except ClassFormatError as e:raise HTTPException(422,str(e)) from e
     return {"sha256":hashlib.sha256(data).hexdigest(),"class":parsed}
+
+
+@app.post("/v1/inspect/jar")
+async def inspect_jar(file:UploadFile=File(...)):
+    data=await file.read(64*1024*1024+1)
+    if len(data)>64*1024*1024:raise HTTPException(413,"JAR upload too large")
+    try:
+        archive=zipfile.ZipFile(io.BytesIO(data))
+        infos=archive.infolist()
+        if len(infos)>10000:raise ValueError("JAR entry-count limit exceeded")
+        total=0;seen=set();entries=[];classes=[];warnings=[]
+        for info in infos:
+            name=info.filename
+            path=PurePosixPath(name)
+            if not name or path.is_absolute() or ".." in path.parts or "\\" in name or (path.parts and ":" in path.parts[0]):
+                raise ValueError("unsafe JAR entry path")
+            if name in seen:raise ValueError("duplicate JAR entry path")
+            seen.add(name)
+            mode=(info.external_attr>>16)&0xffff
+            kind=stat.S_IFMT(mode)
+            if kind not in (0,stat.S_IFREG,stat.S_IFDIR):
+                raise ValueError("JAR contains a non-regular entry")
+            if info.is_dir():continue
+            total+=info.file_size
+            if total>512*1024*1024:raise ValueError("JAR uncompressed-size limit exceeded")
+            if info.file_size>64*1024*1024 or (info.file_size and not info.compress_size):
+                raise ValueError("JAR entry size/compression limit exceeded")
+            if info.compress_size and info.file_size/info.compress_size>200:
+                raise ValueError("JAR compression ratio limit exceeded")
+            payload=archive.read(info)
+            if len(payload)!=info.file_size:raise ValueError("JAR entry size mismatch")
+            digest=hashlib.sha256(payload).hexdigest()
+            entry={"path":name,"size":len(payload),"sha256":digest,
+                   "kind":"class" if name.endswith(".class") else "resource"}
+            if name.endswith(".class"):
+                try:
+                    parsed=parse_class(payload)
+                    entry["class_name"]=parsed["name"]
+                    entry["class_version"]=parsed["major_version"]
+                    entry["method_count"]=len(parsed["methods"])
+                    entry["field_count"]=len(parsed["fields"])
+                    classes.append(entry)
+                except ClassFormatError as exc:
+                    entry["parse_error"]=str(exc)
+                    warnings.append(f"{name}: {exc}")
+            entries.append(entry)
+    except (zipfile.BadZipFile,RuntimeError,ValueError) as exc:
+        raise HTTPException(422,str(exc)) from exc
+    finally:
+        try:archive.close()
+        except (UnboundLocalError,AttributeError):pass
+    return {
+        "sha256":hashlib.sha256(data).hexdigest(),
+        "entry_count":len(entries),"class_count":len(classes),
+        "resource_count":sum(1 for item in entries if item["kind"]=="resource"),
+        "entries":entries,"classes":classes,"warnings":warnings,
+    }
 
 @app.post("/v1/inspect/stacktrace")
 async def inspect_trace(file:UploadFile=File(...), redact:bool=False):
