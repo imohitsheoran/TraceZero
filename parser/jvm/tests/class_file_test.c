@@ -52,8 +52,8 @@ int main(int argc,char **argv){
    }
   }
   {
-   uint8_t exception_table[]={0,1,0,0,0,2,0,2,0,0};
-   uint8_t bad_exception_table[]={0,1,0,1,0,2,0,2,0,0};
+   uint8_t exception_table[]={0,0,0,2,0,2,0,0};
+   uint8_t bad_exception_table[]={0,1,0,2,0,2,0,0};
    uint8_t protected_code[]={0x10,0x01,0xb1};
    TzJvmCodeView ex_view=view;
    fake.source=exception_table;fake.source_length=sizeof(exception_table);
