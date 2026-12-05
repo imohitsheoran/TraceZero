@@ -133,6 +133,90 @@ static int attr_payload_u2_index(const TzJvmClass *c,const TzJvmAttribute *a,uin
  uint16_t ix=rd_u16be(&r);
  return !r.err&&r.pos==r.len&&cp_index_ok(c,ix,tag);
 }
+static int annotation_value(Reader *r,const TzJvmClass *c,unsigned depth);
+static int annotation_body(Reader *r,const TzJvmClass *c,unsigned depth) {
+ uint16_t type_index=rd_u16be(r),pairs,i;
+ const TzJvmCpEntry *type;
+ if(r->err||!cp_index_ok(c,type_index,1u))return 0;
+ type=&c->constant_pool[type_index];
+ if(!tz_jvm_validate_descriptor(type->bytes,type->length,0)||type->bytes[0]!='L')return 0;
+ pairs=rd_u16be(r);
+ for(i=0;i<pairs;i++) {
+  uint16_t name=rd_u16be(r);
+  if(!cp_index_ok(c,name,1u)||!annotation_value(r,c,depth+1u))return 0;
+ }
+ return !r->err;
+}
+static int annotation_value(Reader *r,const TzJvmClass *c,unsigned depth) {
+ uint8_t tag;uint16_t ix;
+ if(depth>64u)return 0;
+ tag=rd_u1(r);
+ switch(tag) {
+ case 'B':case 'C':case 'I':case 'S':case 'Z':
+  ix=rd_u16be(r);return !r->err&&cp_index_ok(c,ix,3u);
+ case 'D':ix=rd_u16be(r);return !r->err&&cp_index_ok(c,ix,6u);
+ case 'F':ix=rd_u16be(r);return !r->err&&cp_index_ok(c,ix,4u);
+ case 'J':ix=rd_u16be(r);return !r->err&&cp_index_ok(c,ix,5u);
+ case 's':ix=rd_u16be(r);return !r->err&&cp_index_ok(c,ix,1u);
+ case 'e': {
+  uint16_t type=rd_u16be(r),name=rd_u16be(r);
+  if(!cp_index_ok(c,type,1u)||!cp_index_ok(c,name,1u))return 0;
+  return tz_jvm_validate_descriptor(c->constant_pool[type].bytes,c->constant_pool[type].length,0)&&
+         c->constant_pool[type].bytes[0]=='L'&&!r->err;
+ }
+ case 'c':
+  ix=rd_u16be(r);return !r->err&&cp_index_ok(c,ix,1u)&&
+    (c->constant_pool[ix].length==1u&&c->constant_pool[ix].bytes[0]=='V'||
+     tz_jvm_validate_descriptor(c->constant_pool[ix].bytes,c->constant_pool[ix].length,0));
+ case '@':return annotation_body(r,c,depth+1u);
+ case '[': {
+  uint16_t n=rd_u16be(r),i;
+  for(i=0;i<n;i++)if(!annotation_value(r,c,depth+1u))return 0;
+  return !r->err;
+ }
+ default:return 0;
+ }
+}
+static int annotation_target(Reader *r,uint8_t target) {
+ uint16_t n;
+ switch(target) {
+ case 0x00:case 0x01:case 0x16:(void)rd_u1(r);break;
+ case 0x10:case 0x17:case 0x42: (void)rd_u2be(r);break;
+ case 0x11:case 0x12:(void)rd_u1(r);(void)rd_u1(r);break;
+ case 0x13:case 0x14:case 0x15:break;
+ case 0x40:case 0x41:
+  n=rd_u16be(r);while(n--){(void)rd_u2be(r);(void)rd_u2be(r);(void)rd_u2be(r);}break;
+ case 0x43:case 0x44:case 0x45:case 0x46:(void)rd_u2be(r);break;
+ case 0x47:case 0x48:case 0x49:case 0x4a:case 0x4b:(void)rd_u2be(r);(void)rd_u1(r);break;
+ default:return 0;
+ }
+ return !r->err;
+}
+static int validate_annotation_attribute(const TzJvmClass *c,const TzJvmAttribute *a) {
+ Reader r=rd_init(c->source+a->data_offset,a->length);
+ uint16_t n,i;uint8_t count;
+ if(cp_utf8_equals(c,a->name_index,"RuntimeVisibleAnnotations")||
+    cp_utf8_equals(c,a->name_index,"RuntimeInvisibleAnnotations")) {
+  n=rd_u2be(&r);for(i=0;i<n;i++)if(!annotation_body(&r,c,0u))return 0;
+ } else if(cp_utf8_equals(c,a->name_index,"RuntimeVisibleParameterAnnotations")||
+           cp_utf8_equals(c,a->name_index,"RuntimeInvisibleParameterAnnotations")) {
+  count=rd_u1(&r);
+  for(i=0;i<count;i++){uint16_t j,m=rd_u2be(&r);for(j=0;j<m;j++)if(!annotation_body(&r,c,0u))return 0;}
+ } else if(cp_utf8_equals(c,a->name_index,"AnnotationDefault")) {
+  if(!annotation_value(&r,c,0u))return 0;
+ } else if(cp_utf8_equals(c,a->name_index,"RuntimeVisibleTypeAnnotations")||
+           cp_utf8_equals(c,a->name_index,"RuntimeInvisibleTypeAnnotations")) {
+  n=rd_u2be(&r);
+  for(i=0;i<n;i++) {
+   uint8_t target=rd_u1(&r),path_len;uint8_t j;
+   if(!annotation_target(&r,target))return 0;
+   path_len=rd_u1(&r);
+   for(j=0;j<path_len;j++){uint8_t kind=rd_u1(&r),arg=rd_u1(&r);if(kind>3u||(kind!=3u&&arg!=0u))return 0;}
+   if(!annotation_body(&r,c,0u))return 0;
+  }
+ } else return 0;
+ return !r.err&&r.pos==r.len;
+}
 static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a) {
  Reader r;uint16_t n,i,x,y,z;uint32_t len;
  if(!cp_index_ok(c,a->name_index,1u)||a->data_offset>c->source_length||
@@ -143,6 +227,14 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
   return attr_payload_u2_index(c,a,1u);
  if(cp_utf8_equals(c,a->name_index,"NestHost")||cp_utf8_equals(c,a->name_index,"ModuleMainClass"))
   return attr_payload_u2_index(c,a,7u);
+ if(cp_utf8_equals(c,a->name_index,"RuntimeVisibleAnnotations")||
+    cp_utf8_equals(c,a->name_index,"RuntimeInvisibleAnnotations")||
+    cp_utf8_equals(c,a->name_index,"RuntimeVisibleParameterAnnotations")||
+    cp_utf8_equals(c,a->name_index,"RuntimeInvisibleParameterAnnotations")||
+    cp_utf8_equals(c,a->name_index,"RuntimeVisibleTypeAnnotations")||
+    cp_utf8_equals(c,a->name_index,"RuntimeInvisibleTypeAnnotations")||
+    cp_utf8_equals(c,a->name_index,"AnnotationDefault"))
+  return validate_annotation_attribute(c,a);
  r=rd_init(c->source+a->data_offset,a->length);
  if(cp_utf8_equals(c,a->name_index,"Exceptions")||
     cp_utf8_equals(c,a->name_index,"NestMembers")||
