@@ -1,0 +1,13 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://tracezero.dev/schemas/bytebr-1.0.0.json",
+  "title":"TraceZero ByteBr Java container",
+  "type":"object",
+  "required":["magic","schema_version","dialect","engine","original","runtime","types","diagnostics","coverage","integrity"],
+  "properties":{
+    "magic":{"const":"BYTEBR"},"schema_version":{"type":"string","pattern":"^1\\."},"dialect":{"const":"jvm"},
+    "engine":{"type":"object","required":["name","version"],"properties":{"name":{"const":"TraceZero"},"version":{"type":"string"}}},
+    "original":{"type":"object","required":["name","binaryExtension","size","sha256"],"properties":{"name":{"type":"string"},"binaryExtension":{"type":"string"},"size":{"type":"integer","minimum":0},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}}},
+    "runtime":{"type":"object"},"types":{"type":"array"},"bootstrap_calls":{"type":"array"},"constants":{"type":"array"},"externals":{"type":"array"},"resources":{"type":"array"},"debug":{"type":"object"},"analysis":{"type":"object"},"fidelity":{"type":"object"},"raw":{"type":"object"},"diagnostics":{"type":"object"},"coverage":{"type":"object"},"integrity":{"type":"object","required":["content_hash"],"properties":{"content_hash":{"type":"string","pattern":"^[a-f0-9]{64}$"}}},"volatile":{"type":"object"}
+  }
+}
