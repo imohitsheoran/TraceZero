@@ -14,6 +14,7 @@ import zlib
 from pathlib import PurePosixPath
 
 app=FastAPI(title="TraceZero API",version="0.2.0")
+MAX_REPORT_REQUEST_BYTES = 16 * 1024 * 1024
 
 @app.get("/health")
 def health():
@@ -94,9 +95,22 @@ async def inspect_trace(file:UploadFile=File(...), redact:bool=False):
     return parse_stacktrace(text,data,redact=redact)
 
 async def _report_payload(request: Request):
+    declared_length = request.headers.get("content-length")
+    if declared_length is not None:
+        try:
+            if int(declared_length) > MAX_REPORT_REQUEST_BYTES:
+                raise HTTPException(413, "report request body too large")
+        except ValueError as exc:
+            raise HTTPException(400, "invalid Content-Length header") from exc
+
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > MAX_REPORT_REQUEST_BYTES:
+            raise HTTPException(413, "report request body too large")
     try:
-        payload = await request.json()
-    except Exception as exc:
+        payload = json.loads(body)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise HTTPException(400, "request body must be JSON") from exc
     if not isinstance(payload, dict):
         raise HTTPException(422, "request body must be an object")
