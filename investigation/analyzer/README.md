@@ -1,0 +1,1 @@
+Analyzer implementation currently lives in investigation/tracezero/analyzer.py. This directory is reserved for a future package split.
