@@ -94,28 +94,52 @@ def parse_class(data:bytes,max_file:int=64*1024*1024,max_cp:int=65535)->dict:
         off=r.pos; tag=r.u1(); item={"tag":tag,"loc":{"offset":f"0x{off:x}"}}
         if tag==1:item["value"]=decode_mutf8(r.take(r.u2()))
         elif tag in (3,4):item["value"]=r.take(4).hex()
-        elif tag in (5,6):item["value"]=r.take(8).hex(); cp[i]=item; i+=1
+        elif tag in (5,6):
+            if i+1>=count:raise ClassFormatError("long/double constant missing reserved constant-pool slot")
+            item["value"]=r.take(8).hex(); cp[i]=item; i+=2; continue
         elif tag in (7,8,16,19,20):item["index"]=r.u2()
         elif tag in (9,10,11,12,17,18):item["a"],item["b"]=r.u2(),r.u2()
         elif tag==15:item["kind"],item["index"]=r.u1(),r.u2()
         else:raise ClassFormatError(f"unknown constant-pool tag {tag} at 0x{off:x}")
         cp[i]=item; i+=1
+    def cp_entry(idx, expected=None):
+        if not isinstance(idx,int) or idx<=0 or idx>=len(cp) or cp[idx] is None:
+            raise ClassFormatError(f"invalid constant-pool index {idx}")
+        item=cp[idx]
+        if expected is not None:
+            allowed=(expected,) if isinstance(expected,int) else expected
+            if item["tag"] not in allowed:
+                raise ClassFormatError(f"constant-pool index {idx} has tag {item['tag']}, expected {allowed}")
+        return item
     def utf(idx):
-        if idx<=0 or idx>=len(cp) or not cp[idx] or cp[idx]["tag"]!=1:raise ClassFormatError(f"invalid Utf8 index {idx}")
-        return cp[idx]["value"] if isinstance(cp[idx]["value"],str) else "<invalid-utf8>"
+        item=cp_entry(idx,1)
+        return item["value"] if isinstance(item["value"],str) else "<invalid-utf8>"
     def cls(idx):
-        if idx<=0 or idx>=len(cp) or not cp[idx] or cp[idx]["tag"]!=7:raise ClassFormatError(f"invalid Class index {idx}")
-        return utf(cp[idx]["index"])
+        item=cp_entry(idx,7)
+        return utf(item["index"])
     def resolve(idx):
-        if idx<=0 or idx>=len(cp) or not cp[idx]:raise ClassFormatError(f"invalid constant index {idx}")
-        e=cp[idx]; t=e["tag"]
+        e=cp_entry(idx); t=e["tag"]
         if t==7:return {"kind":"class","name":cls(idx)}
         if t in (9,10,11):
-            nt=cp[e["b"]]
-            if not nt or nt["tag"]!=12:raise ClassFormatError("invalid NameAndType")
+            nt=cp_entry(e["b"],12)
             return {"kind":"field" if t==9 else "method","owner":cls(e["a"]),"name":utf(nt["a"]),"desc":utf(nt["b"])}
         if t==8:return {"kind":"string","value":utf(e["index"])}
         return {"kind":"constant","tag":t,"value":e.get("value",e.get("index"))}
+    for cp_index,item in enumerate(cp):
+        if item is None:continue
+        tag=item["tag"]
+        if tag in (7,8,16,19,20):utf(item["index"])
+        elif tag in (9,10,11):
+            cls(item["a"]); nt=cp_entry(item["b"],12); utf(nt["a"]); utf(nt["b"])
+        elif tag==12:
+            utf(item["a"]); utf(item["b"])
+        elif tag==15:
+            kind=item["kind"]
+            if kind not in range(1,10):raise ClassFormatError(f"invalid method-handle reference kind {kind}")
+            expected=9 if kind<=4 else 11 if kind==9 else (10,11) if major>=52 else 10
+            cp_entry(item["index"],expected)
+        elif tag in (17,18):
+            nt=cp_entry(item["b"],12); utf(nt["a"]); utf(nt["b"])
     access,this_idx,super_idx=r.u2(),r.u2(),r.u2(); name=cls(this_idx); sup=cls(super_idx) if super_idx else None
     interfaces=[cls(r.u2()) for _ in range(r.u2())]
     def attrs():
