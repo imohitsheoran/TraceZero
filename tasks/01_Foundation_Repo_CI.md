@@ -1,0 +1,30 @@
+# P01: Foundation (Repo, CI, Standards)
+
+Status: **PARTIAL — do not mark complete until every acceptance gate is verified.**
+
+## Server-cost decision
+The default MVP is browser-first and requires no paid API server, database, Redis, object storage, or worker. FastAPI and Docker Compose are optional local development/reference tools only. The browser must not upload customer binaries by default. See ADR-0001.
+
+## Deliverables
+- [x] Monorepo layout for parser, investigation, backend, frontend, schemas, corpus, docs and tasks.
+- [x] CMake C11 build with strict warnings and optional ASan/UBSan.
+- [x] Python pyproject with Ruff and pytest.
+- [x] React + TypeScript frontend with ESLint and pnpm.
+- [x] CI jobs for C sanitizers, Python tests/lint, browser build/lint, and Java corpus generation.
+- [x] 20 owned Java source fixtures; CI compiles each for Java 8, 11, 17 and 21.
+- [x] PR template, contribution rules, ADR template, dependency/license inventory, gitignore.
+- [x] Browser-local storage/hash/evidence export scaffold; no default API upload.
+- [ ] Fresh-machine build/test under 15 minutes demonstrated and recorded.
+- [ ] Frontend CI job green on corrected workflow run.
+- [ ] Exact transitive dependency lockfiles committed and verified.
+- [ ] Secret scanning enabled and verified in GitHub settings.
+- [ ] At least one reviewer process demonstrated on a PR.
+
+## Verified CI evidence
+- CMake configure/build and CTest: 4/4 tests passed with ASan/UBSan on workflow run 47531166904.
+- Python Ruff, schema generation check, crash corpus generation and pytest: 7/7 passed on workflow run 47531166904.
+- Java corpus: 80 .class files generated from 20 owned .java sources across Java 8/11/17/21 on workflow run 47531166904.
+- Frontend job was blocked by CI setup issues and is being rerun after fixes. No frontend green result is claimed yet.
+
+## Handoff note
+Implemented repository scaffolding, local browser persistence, frontend static shell, Python/C foundations, and CI. The frontend currently performs local SHA-256 and a minimal magic-byte classification only; it is not yet a Java class/JAR parser. C11 core does not yet include strbuf, hashmap, canonical JSON streaming, or full limit/error modules. The default browser workflow is not yet connected to C/WASM. Do not claim full investigation capability until later tasks and acceptance tests pass.
