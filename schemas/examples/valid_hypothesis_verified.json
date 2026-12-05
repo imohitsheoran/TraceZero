@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0.0",
+  "id": "ev_hypothesis_verified",
+  "investigation_id": "inv_demo",
+  "kind": "root_cause_candidate",
+  "claim": "Hypothesis supported by parser observation",
+  "source": "model_hypothesis",
+  "module": {
+    "name": "reasoner",
+    "version": "0.1.0"
+  },
+  "provenance": {
+    "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "confidence": "medium",
+  "confidence_reason": "The parser record supports the class location but not runtime causality",
+  "supports": [
+    "ev_parser_header"
+  ],
+  "contradicts": [],
+  "limitations": [
+    "Requires experiment to establish runtime causality"
+  ],
+  "created_at": "2026-12-05T00:00:03Z",
+  "verified": true
+}
