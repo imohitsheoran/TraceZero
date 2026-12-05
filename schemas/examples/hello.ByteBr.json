@@ -1,0 +1,312 @@
+{
+  "magic": "BYTEBR",
+  "schema_version": "1.0.0",
+  "dialect": "jvm",
+  "header": {
+    "magic": "BYTEBR",
+    "schema_version": "1.0.0",
+    "dialect": "jvm",
+    "sections": [
+      {
+        "name": "bootstrap_calls",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      },
+      {
+        "name": "constants",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      },
+      {
+        "name": "coverage",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      },
+      {
+        "name": "debug",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      },
+      {
+        "name": "diagnostics",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      },
+      {
+        "name": "engine",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      },
+      {
+        "name": "externals",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      },
+      {
+        "name": "fidelity",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      },
+      {
+        "name": "integrity",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      },
+      {
+        "name": "original",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      },
+      {
+        "name": "raw",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      },
+      {
+        "name": "resources",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      },
+      {
+        "name": "runtime",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      },
+      {
+        "name": "types",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      },
+      {
+        "name": "volatile",
+        "offset": "00000000000000000000",
+        "size": "00000000000000000000"
+      }
+    ]
+  },
+  "engine": {
+    "name": "TraceZero",
+    "version": "0.1.0",
+    "frontend_version": "0.1.0",
+    "limits": {
+      "max_file_bytes": 67108864,
+      "max_constant_pool_entries": 65535,
+      "max_methods": 10000,
+      "max_code_length": 65535,
+      "max_total_alloc_bytes": 268435456
+    },
+    "options": {
+      "debug_info": true
+    }
+  },
+  "original": {
+    "name": "Hello",
+    "binaryExtension": ".class",
+    "file_name": "Hello.class",
+    "size": 0,
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "claimed_format": "java_class",
+    "detected_format": "java_class",
+    "extension_mismatch": false,
+    "blob": {
+      "codec": "deflate",
+      "offset": "0",
+      "compressed_size": "0",
+      "uncompressed_size": "0"
+    }
+  },
+  "runtime": {
+    "class_version": 52,
+    "minor_version": 0,
+    "java_release": "8",
+    "preview": false
+  },
+  "types": [
+    {
+      "id": "t0",
+      "name": "Hello",
+      "kind": "class",
+      "modifiers": 33,
+      "super": "java.lang.Object",
+      "interfaces": [],
+      "fields": [],
+      "methods": [
+        {
+          "id": "t0.m0",
+          "name": "main",
+          "descriptor": "([Ljava/lang/String;)V",
+          "parameters": [
+            {
+              "index": 0,
+              "name": "args",
+              "type": "[Ljava/lang/String;"
+            }
+          ],
+          "return_type": "V",
+          "modifiers": 9,
+          "throws": [],
+          "code": {
+            "max_stack": 2,
+            "max_locals": 1,
+            "instructions": [
+              {
+                "off": "0x00000000",
+                "op": "getstatic",
+                "operand": {
+                  "kind": "field",
+                  "owner": "java.lang.System",
+                  "name": "out",
+                  "desc": "Ljava/io/PrintStream;"
+                },
+                "loc": {
+                  "offset": "0x00000000",
+                  "length": 3
+                }
+              },
+              {
+                "off": "0x00000003",
+                "op": "ldc",
+                "operand": {
+                  "kind": "constant",
+                  "value": "Hello, World!"
+                },
+                "loc": {
+                  "offset": "0x00000003",
+                  "length": 2
+                }
+              },
+              {
+                "off": "0x00000005",
+                "op": "invokevirtual",
+                "operand": {
+                  "kind": "method",
+                  "owner": "java.io.PrintStream",
+                  "name": "println",
+                  "desc": "(Ljava/lang/String;)V"
+                },
+                "loc": {
+                  "offset": "0x00000005",
+                  "length": 3
+                }
+              },
+              {
+                "off": "0x00000008",
+                "op": "return",
+                "operand": {
+                  "kind": "none"
+                },
+                "loc": {
+                  "offset": "0x00000008",
+                  "length": 1
+                }
+              }
+            ],
+            "exception_table": [],
+            "line_numbers": [
+              {
+                "start_pc": "0x00000000",
+                "line": 3
+              }
+            ],
+            "local_variables": [],
+            "stack_map_frames": [],
+            "loc": {
+              "offset": "0x00000000",
+              "length": 9
+            }
+          },
+          "loc": {
+            "offset": "0x00000000",
+            "length": 12
+          }
+        }
+      ],
+      "loc": {
+        "offset": "0x00000000",
+        "length": 200
+      }
+    }
+  ],
+  "bootstrap_calls": [],
+  "constants": [
+    {
+      "id": "c0",
+      "kind": "string",
+      "value": "Hello, World!",
+      "uses": [
+        "t0.m0"
+      ]
+    }
+  ],
+  "externals": [
+    {
+      "kind": "class",
+      "owner": "java.lang.System",
+      "name": "System",
+      "descriptor": "Ljava/lang/System;"
+    },
+    {
+      "kind": "field",
+      "owner": "java.lang.System",
+      "name": "out",
+      "descriptor": "Ljava/io/PrintStream;"
+    },
+    {
+      "kind": "method",
+      "owner": "java.io.PrintStream",
+      "name": "println",
+      "descriptor": "(Ljava/lang/String;)V"
+    }
+  ],
+  "resources": [],
+  "debug": {
+    "source_file": "Hello.java",
+    "line_tables": [
+      {
+        "method_id": "t0.m0",
+        "entries": [
+          {
+            "offset": "0x00000000",
+            "line": 3
+          }
+        ]
+      }
+    ]
+  },
+  "fidelity": {
+    "source_reconstruction": "bytecode facts only; comments and formatting are not recoverable",
+    "names": {
+      "class": "original",
+      "method": "original",
+      "local_variables": "debug-table-or-unavailable"
+    },
+    "limitations": [
+      "Comments and source formatting are not stored in class files",
+      "Original local names may be absent without debug metadata",
+      "Unused imports and inlined constant source names cannot be recovered"
+    ]
+  },
+  "raw": {
+    "unknown_attributes": [],
+    "constant_pool": []
+  },
+  "diagnostics": {
+    "status": "complete",
+    "warnings": [],
+    "errors": []
+  },
+  "coverage": {
+    "parsed_ranges": [
+      {
+        "offset": "0x00000000",
+        "length": 200
+      }
+    ],
+    "unaccounted_ranges": [],
+    "unaccounted_bytes": 0
+  },
+  "integrity": {
+    "content_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "volatile": {}
+}
