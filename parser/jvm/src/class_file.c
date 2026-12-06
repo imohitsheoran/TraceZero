@@ -585,7 +585,11 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
   uint8_t count;
   if(c->major_version<52u)return 0;
   count=rd_u1(&r);
-  for(i=0;i<count;i++){x=rd_u16be(&r);(void)rd_u16be(&r);if(x&&!cp_index_ok(c,x,1u))return 0;}
+  for(i=0;i<count;i++){
+   uint16_t flags;
+   x=rd_u16be(&r);flags=rd_u16be(&r);
+   if((x&&!cp_index_ok(c,x,1u))||(flags&~0x9010u)!=0u)return 0;
+  }
   return !r.err&&r.pos==r.len;
  }
  (void)len;
