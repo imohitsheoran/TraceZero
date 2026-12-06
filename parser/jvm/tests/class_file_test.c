@@ -292,6 +292,22 @@ int main(int argc,char **argv){
   assert(fread(bytes,1,(size_t)sz,fp)==(size_t)sz);fclose(fp);
   assert(tz_jvm_parse_class(bytes,(size_t)sz,&c)==TZ_JVM_OK);
   assert(c.methods_count>0u);
+  assert(c.fields_count>=5u);
+  {
+   uint8_t *tampered=(uint8_t*)malloc((size_t)sz);int found=0;uint16_t f,k;
+   assert(tampered!=NULL);memcpy(tampered,bytes,(size_t)sz);
+   for(f=0;f<c.fields_count&&!found;f++)for(k=0;k<c.fields[f].attribute_count;k++) {
+    TzJvmAttribute *attribute=&c.fields[f].attributes[k];
+    if(c.constant_pool[attribute->name_index].length==13u&&
+       memcmp(c.constant_pool[attribute->name_index].bytes,"ConstantValue",13u)==0) {
+     tampered[attribute->data_offset]=0u;tampered[attribute->data_offset+1u]=1u;
+     found=1;break;
+    }
+   }
+   assert(found);
+   { TzJvmClass rejected;assert(tz_jvm_parse_class(tampered,(size_t)sz,&rejected)==TZ_JVM_E_STRUCTURE); }
+   free(tampered);
+  }
   for(i=0;i<c.methods_count;i++)for(j=0;j<c.methods[i].attribute_count;j++){
    TzJvmAttribute *a=&c.methods[i].attributes[j];
    if(c.constant_pool[a->name_index].length==4u&&memcmp(c.constant_pool[a->name_index].bytes,"Code",4u)==0){
