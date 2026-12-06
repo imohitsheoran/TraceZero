@@ -41,7 +41,7 @@ static int descriptor_type(const uint8_t *p,size_t n,size_t *pos,int allow_void)
    if(ch=='/' ){
     if(*pos==segment_start)return 0;
     segment_start=*pos+1u;
-   } else if(ch=='.'||ch=='['||ch=='('||ch==')'||ch=='\0')return 0;
+   } else if(ch=='.'||ch=='['||ch=='\0')return 0;
    (*pos)++;
   }
   if(*pos==start||*pos>=n||*pos==segment_start)return 0;
@@ -74,7 +74,7 @@ static int valid_internal_name(const uint8_t *name,size_t length) {
   if(ch=='/') {
    if(i==segment)return 0;
    segment=i+1u;
-  } else if(ch=='.'||ch==';'||ch=='['||ch=='('||ch==')'||ch=='\0')return 0;
+  } else if(ch=='.'||ch==';'||ch=='['||ch=='\0')return 0;
  }
  return segment<length;
 }
