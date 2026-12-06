@@ -86,7 +86,7 @@ def parse_path(src:Path,out:Path,force=False):
         raise ValueError("input file exceeds compressed/source size limit")
     if src.suffix.lower()==".class":
         atomic_write(out/(src.stem+".ByteBr"),make_bytebr(src.read_bytes(),src.name),force);return
-    total=0;entries=[];count=0;seen_paths=set()
+    total=0;entries=[];count=0;seen_paths=set();seen_files=set()
     with zipfile.ZipFile(src) as z:
         for info in z.infolist():
             count+=1
@@ -103,7 +103,14 @@ def parse_path(src:Path,out:Path,force=False):
             path_key="/".join(parts).casefold()
             if path_key in seen_paths:
                 raise ValueError("duplicate or case-colliding ZIP path")
+            ancestors=("/".join(parts[:index]) for index in range(1,len(parts)))
+            if any(parent.casefold() in seen_files for parent in ancestors):
+                raise ValueError("ZIP path conflicts with an existing file")
+            if not info.is_dir() and any(existing.startswith(path_key + "/") for existing in seen_paths):
+                raise ValueError("ZIP file path conflicts with an existing directory")
             seen_paths.add(path_key)
+            if not info.is_dir():
+                seen_files.add(path_key)
             mode=(info.external_attr >> 16) & 0xFFFF
             file_type=mode & 0o170000
             if file_type not in (0, 0o040000, 0o100000):
