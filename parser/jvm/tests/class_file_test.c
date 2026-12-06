@@ -354,5 +354,26 @@ int main(int argc,char **argv){
   }
   tz_jvm_class_free(&c);free(bytes);
  }
+
+ {
+  static const uint8_t signature_name[]="Signature";
+  static const uint8_t field_sig[]="Ljava/util/List<Ljava/lang/String;>;";
+  static const uint8_t bad_field_sig[]="Ljava/util/List<>;";
+  static const uint8_t method_sig[]="<T:Ljava/lang/Object;>(TT;)TT;";
+  static const uint8_t class_sig[]="<T:Ljava/lang/Object;>Ljava/lang/Object;Ljava/io/Serializable;";
+  TzJvmCpEntry cp[3];TzJvmClass cf;TzJvmAttribute a;uint8_t payload[]={0,2};
+  memset(cp,0,sizeof(cp));memset(&cf,0,sizeof(cf));memset(&a,0,sizeof(a));
+  cp[1].tag=1;cp[1].bytes=signature_name;cp[1].length=(uint16_t)(sizeof(signature_name)-1u);
+  cp[2].tag=1;cp[2].bytes=field_sig;cp[2].length=(uint16_t)(sizeof(field_sig)-1u);
+  cf.constant_pool=cp;cf.constant_pool_count=3;cf.source=payload;cf.source_length=sizeof(payload);
+  a.name_index=1;a.length=sizeof(payload);
+  assert(tz_jvm_validate_attribute(&cf,&a)==1);
+  cp[2].bytes=bad_field_sig;cp[2].length=(uint16_t)(sizeof(bad_field_sig)-1u);
+  assert(tz_jvm_validate_attribute(&cf,&a)==0);
+  cp[2].bytes=method_sig;cp[2].length=(uint16_t)(sizeof(method_sig)-1u);
+  assert(tz_jvm_validate_attribute(&cf,&a)==1);
+  cp[2].bytes=class_sig;cp[2].length=(uint16_t)(sizeof(class_sig)-1u);
+  assert(tz_jvm_validate_attribute(&cf,&a)==1);
+ }
  puts("JVM class parser tests passed");return 0;
 }
