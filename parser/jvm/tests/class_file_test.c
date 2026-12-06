@@ -277,6 +277,7 @@ int main(int argc,char **argv){
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lbroken",7u,0));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"(V)V",4u,1));
  assert(tz_jvm_validate_descriptor((const uint8_t *)"Lpkg/Outer$Inner;",17u,0));
+ assert(tz_jvm_validate_descriptor((const uint8_t *)"Lpkg/Type(Name);",16u,0));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"L/pkg/Type;",11u,0));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lpkg//Type;",11u,0));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lpkg/Type/;",11u,0));
