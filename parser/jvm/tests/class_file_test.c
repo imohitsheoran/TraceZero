@@ -16,7 +16,11 @@ int main(int argc,char **argv){
   assert(written>0u);json[written]='\0';
   assert(strstr(json,"\"class_name\":\"C\"")!=NULL);
   assert(strstr(json,"\"major_version\":52")!=NULL);
-  assert(strstr(json,"\"status\":\"parsed\"")!=NULL);\n  assert(strstr(json,"\"class_attributes\":[]")!=NULL);\n  assert(strstr(json,"\"fields\":[]")!=NULL);\n  assert(strstr(json,"\"interfaces\":[]")!=NULL);\n  assert(strstr(json,"\"methods\":[]")!=NULL);
+  assert(strstr(json,"\"status\":\"parsed\"")!=NULL);
+  assert(strstr(json,"\"class_attributes\":[]")!=NULL);
+  assert(strstr(json,"\"fields\":[]")!=NULL);
+  assert(strstr(json,"\"interfaces\":[]")!=NULL);
+  assert(strstr(json,"\"methods\":[]")!=NULL);
   assert(tz_jvm_inspect_json(hello,sizeof(hello),json,8u)==0u);
  }
  {
