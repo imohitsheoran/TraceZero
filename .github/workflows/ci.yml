@@ -66,6 +66,8 @@ jobs:
           mkdir -p frontend/public/wasm
           cp build-jvm-wasm/tzjvm_wasm.js frontend/public/wasm/tzjvm.js
           cp build-jvm-wasm/tzjvm_wasm.wasm frontend/public/wasm/tzjvm.wasm
+          test -s frontend/public/wasm/tzjvm.js
+          test -s frontend/public/wasm/tzjvm.wasm
       - run: pnpm build
       - name: Verify static deployment bundle and hosting policy
         run: |
