@@ -23,7 +23,7 @@ int main(int argc,char **argv){
     supported[7]=51;
     assert(tz_jvm_parse_class(supported,sizeof(supported),&versioned)==TZ_JVM_OK);
     tz_jvm_class_free(&versioned);
-    supported[24]='V';supported[25]=')';supported[26]='V';
+    supported[24]='V';supported[25]=')';
     assert(tz_jvm_parse_class(supported,sizeof(supported),&versioned)==TZ_JVM_E_CONSTANT_REF);
   }
  }
