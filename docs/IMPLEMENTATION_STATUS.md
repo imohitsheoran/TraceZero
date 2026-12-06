@@ -24,6 +24,10 @@ The corpus job compiles the 20 in-repository Java sources for Java 8, 11, 17 and
 Phase 1 excludes native ELF/PE, .NET, DEX, Mach-O, LLM/Transformer, and dynamic reproduction.
 
 
+## Frontend parser availability guard
+
+The frontend now fails closed for recognized Java class, JAR, JVM diagnostic, and ByteBr artifacts when no parser runtime is configured. It does not save a fabricated header-only investigation for these inputs. This prevents a signature check from being mistaken for structural parsing. The browser-local C/WASM parser runtime is still not implemented; therefore the deployed static frontend cannot yet perform full structural parsing without a configured parser service.
+
 ## Platform integration progress (provisional estimates)
 
 These percentages describe implementation breadth, not release acceptance or audited test coverage.
