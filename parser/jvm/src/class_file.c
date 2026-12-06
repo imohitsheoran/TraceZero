@@ -111,6 +111,22 @@ static int same_utf8(const TzJvmClass *c,uint16_t left,uint16_t right) {
  a=&c->constant_pool[left];b=&c->constant_pool[right];
  return a->length==b->length&&memcmp(a->bytes,b->bytes,a->length)==0;
 }
+static int valid_name_and_type(const TzJvmClass *c,const TzJvmCpEntry *nt,
+                              int is_method,int allow_init) {
+ const TzJvmCpEntry *name,*descriptor;
+ size_t i;
+ if(!nt||!cp_index_ok(c,nt->a,1u)||!cp_index_ok(c,nt->b,1u))return 0;
+ name=&c->constant_pool[nt->a];descriptor=&c->constant_pool[nt->b];
+ if(!valid_member_descriptor(c,nt->b,is_method)||name->length==0u)return 0;
+ if(is_method&&allow_init&&name->length==6u&&
+    memcmp(name->bytes,"<init>",6u)==0)return 1;
+ for(i=0u;i<name->length;i++) {
+  uint8_t ch=name->bytes[i];
+  if(ch=='.'||ch==';'||ch=='['||ch=='/'||
+     (is_method&&(ch=='<'||ch=='>')))return 0;
+ }
+ return 1;
+}
 static int parse_members(Reader *r,TzJvmClass *c,uint16_t count,TzJvmMember **out,int is_method) {
  uint16_t i; TzJvmMember *m=NULL;
  if(count>TZ_JVM_MAX_MEMBERS)return 0;
@@ -204,12 +220,16 @@ static int validate_cp(const TzJvmClass *c) {
    if(e->tag==11u&&c->major_version<52u)return 0;
    if(!cp_index_ok(c,e->a,7u)||!cp_index_ok(c,e->b,12u)) return 0;
    nt=&c->constant_pool[e->b];
-   if(!valid_member_descriptor(c,nt->b,e->tag!=9u)) return 0;
+   if(!valid_name_and_type(c,nt,e->tag!=9u,e->tag==10u)) return 0;
    break;
   }
-  case 12:
-   if(!cp_index_ok(c,e->a,1u)||!cp_index_ok(c,e->b,1u)) return 0;
+  case 12: {
+   const TzJvmCpEntry *descriptor;
+   if(!cp_index_ok(c,e->a,1u)||!cp_index_ok(c,e->b,1u))return 0;
+   descriptor=&c->constant_pool[e->b];
+   if(!valid_name_and_type(c,e,descriptor->length>0u&&descriptor->bytes[0]=='(',1))return 0;
    break;
+  }
   case 15:
    if(c->major_version<51u||e->a<1u||e->a>9u||!cp_index_ok(c,e->b,0u)) return 0;
    if((e->a<=4u && c->constant_pool[e->b].tag!=9u) ||
@@ -223,7 +243,7 @@ static int validate_cp(const TzJvmClass *c) {
       (e->tag==18u&&c->major_version<51u))return 0;
    if(!cp_index_ok(c,e->b,12u)) return 0;
    nt=&c->constant_pool[e->b];
-   if(!valid_member_descriptor(c,nt->b,e->tag==18u)) return 0;
+   if(!valid_name_and_type(c,nt,e->tag==18u,0))return 0;
    break;
   }
   default:
