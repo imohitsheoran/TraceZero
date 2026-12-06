@@ -55,6 +55,17 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - run: pnpm install --no-frozen-lockfile
+      - name: Install Emscripten
+        run: sudo apt-get update && sudo apt-get install -y emscripten
+        working-directory: .
+      - name: Build browser JVM parser WASM
+        working-directory: .
+        run: |
+          emcmake cmake -S parser/jvm -B build-jvm-wasm -DTZ_BUILD_WASM=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-jvm-wasm --target tzjvm_wasm --parallel
+          mkdir -p frontend/public/wasm
+          cp build-jvm-wasm/tzjvm_wasm.js frontend/public/wasm/tzjvm.js
+          cp build-jvm-wasm/tzjvm_wasm.wasm frontend/public/wasm/tzjvm.wasm
       - run: pnpm build
       - name: Verify static deployment bundle and hosting policy
         run: |
