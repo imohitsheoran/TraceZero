@@ -12,7 +12,7 @@ from tracezero.bytebr import (
     MARK,
     _safe_restore_filename,
     canonical,
-    make_bytebr,
+    make_archive_bytebr,
     restore_path,
 )
 
@@ -41,7 +41,7 @@ def test_safe_restore_filename_rejects_paths(filename: str):
 
 def test_restore_rejects_path_traversal_even_with_valid_metadata_hash(tmp_path: Path):
     original = b"not really a class file, but payload restoration is format independent"
-    encoded = make_bytebr(original, "safe.bin")
+    encoded = make_archive_bytebr(original, "safe.jar", [])
     malicious = _rewrite_original_filename(encoded, "../escape.bin")
     source = tmp_path / "malicious.ByteBr"
     source.write_bytes(malicious)
@@ -56,8 +56,8 @@ def test_restore_rejects_path_traversal_even_with_valid_metadata_hash(tmp_path: 
 def test_restore_uses_valid_original_basename(tmp_path: Path):
     original = b"payload"
     source = tmp_path / "input.ByteBr"
-    source.write_bytes(make_bytebr(original, "sample.bin"))
+    source.write_bytes(make_archive_bytebr(original, "sample.jar", []))
 
     destination = restore_path(source, tmp_path / "restore")
-    assert destination.name == "sample.bin"
+    assert destination.name == "sample.jar"
     assert destination.read_bytes() == original
