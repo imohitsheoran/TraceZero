@@ -270,6 +270,12 @@ int main(int argc,char **argv){
  assert(tz_jvm_validate_descriptor((const uint8_t *)"Ljava/lang/String;",18u,0));
  assert(tz_jvm_validate_descriptor((const uint8_t *)"(IJ[Ljava/lang/String;)V",24u,1));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lbroken",7u,0));
+ assert(tz_jvm_validate_descriptor((const uint8_t *)"Lpkg/Outer$Inner;",17u,0));
+ assert(!tz_jvm_validate_descriptor((const uint8_t *)"L/pkg/Type;",11u,0));
+ assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lpkg//Type;",11u,0));
+ assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lpkg/Type/;",10u,0));
+ assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lpkg.Type;",10u,0));
+ assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lpkg/[Type;",11u,0));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"(V)V",4u,1));
  if(argc>1){
   FILE *fp=fopen(argv[1],"rb");long sz;uint8_t *bytes;uint16_t i,j;
