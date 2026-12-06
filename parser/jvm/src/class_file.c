@@ -113,13 +113,14 @@ static int same_utf8(const TzJvmClass *c,uint16_t left,uint16_t right) {
 }
 static int valid_name_and_type(const TzJvmClass *c,const TzJvmCpEntry *nt,
                               int is_method,int allow_init) {
- const TzJvmCpEntry *name;
+ const TzJvmCpEntry *name,*descriptor;
  size_t i;
  if(!nt||!cp_index_ok(c,nt->a,1u)||!cp_index_ok(c,nt->b,1u))return 0;
- name=&c->constant_pool[nt->a];
+ name=&c->constant_pool[nt->a];descriptor=&c->constant_pool[nt->b];
  if(!valid_member_descriptor(c,nt->b,is_method)||name->length==0u)return 0;
  if(is_method&&allow_init&&name->length==6u&&
-    memcmp(name->bytes,"<init>",6u)==0)return 1;
+    memcmp(name->bytes,"<init>",6u)==0)
+  return descriptor->length>0u&&descriptor->bytes[descriptor->length-1u]=='V';
  for(i=0u;i<name->length;i++) {
   uint8_t ch=name->bytes[i];
   if(ch=='.'||ch==';'||ch=='['||ch=='/'||
