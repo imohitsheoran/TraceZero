@@ -484,6 +484,114 @@ static int validate_module_attribute(const TzJvmClass *c,const TzJvmAttribute *a
  }
  return 0;
 }
+
+typedef struct { const uint8_t *p; size_t n,pos; unsigned depth; } SigParser;
+static int sig_ident(SigParser *s) {
+ size_t start=s->pos;
+ while(s->pos<s->n) {
+  uint8_t ch=s->p[s->pos];
+  if(ch==';'||ch=='['||ch=='/'||ch=='.'||ch=='<'||ch=='>'||ch==':'||
+     ch==':'||ch=='+'||ch=='-'||ch=='*'||ch=='^'||ch=='('||ch==')')break;
+  s->pos++;
+ }
+ return s->pos>start;
+}
+static int sig_type_args(SigParser *s);
+static int sig_class_type(SigParser *s) {
+ if(s->pos>=s->n||s->p[s->pos++]!='L')return 0;
+ if(!sig_ident(s))return 0;
+ while(s->pos<s->n&&s->p[s->pos]=='/') {
+  s->pos++;if(!sig_ident(s))return 0;
+ }
+ if(s->pos<s->n&&s->p[s->pos]=='<')if(!sig_type_args(s))return 0;
+ while(s->pos<s->n&&s->p[s->pos]=='.') {
+  s->pos++;if(!sig_ident(s))return 0;
+  if(s->pos<s->n&&s->p[s->pos]=='<')if(!sig_type_args(s))return 0;
+ }
+ if(s->pos>=s->n||s->p[s->pos++]!=';')return 0;
+ return 1;
+}
+static int sig_reference(SigParser *s);
+static int sig_type_args(SigParser *s) {
+ unsigned count=0u;
+ if(s->pos>=s->n||s->p[s->pos++]!='<')return 0;
+ while(s->pos<s->n&&s->p[s->pos]!='>') {
+  if(s->p[s->pos]=='*'){s->pos++;count++;continue;}
+  if(s->p[s->pos]=='+'||s->p[s->pos]=='-')s->pos++;
+  if(!sig_reference(s))return 0;
+  count++;
+ }
+ if(count==0u||s->pos>=s->n||s->p[s->pos++]!='>')return 0;
+ return 1;
+}
+static int sig_reference(SigParser *s) {
+ if(s->depth++>64u)return 0;
+ if(s->pos>=s->n){s->depth--;return 0;}
+ if(s->p[s->pos]=='L') {int ok=sig_class_type(s);s->depth--;return ok;}
+ if(s->p[s->pos]=='T') {
+  s->pos++;if(!sig_ident(s)||s->pos>=s->n||s->p[s->pos++]!=';'){s->depth--;return 0;}
+  s->depth--;return 1;
+ }
+ if(s->p[s->pos]=='[') {
+  s->pos++;
+  if(s->pos<s->n&&(strchr("BCDFIJSZ",s->p[s->pos])!=NULL)){s->pos++;s->depth--;return 1;}
+  {int ok=sig_reference(s);s->depth--;return ok;}
+ }
+ s->depth--;return 0;
+}
+static int sig_java_type(SigParser *s) {
+ if(s->pos>=s->n)return 0;
+ if(strchr("BCDFIJSZ",s->p[s->pos])!=NULL){s->pos++;return 1;}
+ return sig_reference(s);
+}
+static int sig_type_parameters(SigParser *s) {
+ unsigned count=0u;
+ if(s->pos>=s->n||s->p[s->pos]!='<')return 1;
+ s->pos++;
+ while(s->pos<s->n&&s->p[s->pos]!='>') {
+  if(!sig_ident(s)||s->pos>=s->n||s->p[s->pos++]!=':')return 0;
+  if(s->pos<s->n&&s->p[s->pos]!=':')if(!sig_reference(s))return 0;
+  while(s->pos<s->n&&s->p[s->pos]==':') {
+   s->pos++;if(!sig_reference(s))return 0;
+  }
+  count++;
+ }
+ return count>0u&&s->pos<s->n&&s->p[s->pos++]=='>';
+}
+static int sig_parse_class(SigParser *s) {
+ if(!sig_type_parameters(s)||!sig_class_type(s))return 0;
+ while(s->pos<s->n)if(!sig_class_type(s))return 0;
+ return 1;
+}
+static int sig_parse_method(SigParser *s) {
+ if(!sig_type_parameters(s)||s->pos>=s->n||s->p[s->pos++]!='(')return 0;
+ while(s->pos<s->n&&s->p[s->pos]!=')')if(!sig_java_type(s))return 0;
+ if(s->pos>=s->n||s->p[s->pos++]!=')')return 0;
+ if(s->pos<s->n&&s->p[s->pos]=='V')s->pos++;else if(!sig_java_type(s))return 0;
+ while(s->pos<s->n) {
+  if(s->p[s->pos++]!='^')return 0;
+  if(s->pos>=s->n||(s->p[s->pos]!='L'&&s->p[s->pos]!='T')||!sig_reference(s))return 0;
+ }
+ return 1;
+}
+static int sig_parse_field(SigParser *s) { return sig_reference(s)&&s->pos==s->n; }
+static int valid_generic_signature(const uint8_t *p,size_t n) {
+ SigParser s;
+ if(!p||n==0u)return 0;
+ memset(&s,0,sizeof(s));s.p=p;s.n=n;
+ if(sig_parse_field(&s))return 1;
+ memset(&s,0,sizeof(s));s.p=p;s.n=n;
+ if(sig_parse_method(&s)&&s.pos==n)return 1;
+ memset(&s,0,sizeof(s));s.p=p;s.n=n;
+ return sig_parse_class(&s)&&s.pos==n;
+}
+static int validate_signature_attribute(const TzJvmClass *c,const TzJvmAttribute *a) {
+ Reader r=rd_init(c->source+a->data_offset,a->length);
+ uint16_t ix=rd_u16be(&r);
+ return !r.err&&r.pos==r.len&&cp_index_ok(c,ix,1u)&&
+        valid_generic_signature(c->constant_pool[ix].bytes,c->constant_pool[ix].length);
+}
+
 static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a) {
  Reader r;uint16_t n,i,x,y,z;uint32_t len;
  if(!cp_index_ok(c,a->name_index,1u)||a->data_offset>c->source_length||
