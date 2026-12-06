@@ -603,7 +603,8 @@ static int constant_value_matches_field(const TzJvmClass *c,const TzJvmMember *m
         c->constant_pool[index].tag==8u;
 }
 enum { ATTR_CONTEXT_CLASS=0, ATTR_CONTEXT_FIELD=1,
-       ATTR_CONTEXT_METHOD=2, ATTR_CONTEXT_CODE=3 };
+       ATTR_CONTEXT_METHOD=2, ATTR_CONTEXT_CODE=3,
+       ATTR_CONTEXT_RECORD_COMPONENT=4 };
 static int attribute_context_allowed(const TzJvmClass *c,
                                      const TzJvmAttribute *a,int context) {
  static const char *const field_only[]={"ConstantValue"};
@@ -616,6 +617,10 @@ static int attribute_context_allowed(const TzJvmClass *c,
    "SourceDebugExtension","BootstrapMethods","Module","ModulePackages",
    "ModuleTarget","ModuleResolution","ModuleHashes","ModuleMainClass",
    "NestHost","NestMembers","Record","PermittedSubclasses"};
+ static const char *const no_code[]={"Signature","Synthetic","Deprecated",
+   "RuntimeVisibleAnnotations","RuntimeInvisibleAnnotations"};
+ static const char *const record_component[]={"Signature","RuntimeVisibleAnnotations",
+   "RuntimeInvisibleAnnotations"};
  size_t i;
  for(i=0u;i<sizeof(field_only)/sizeof(field_only[0]);i++)
   if(cp_utf8_equals(c,a->name_index,field_only[i]))return context==ATTR_CONTEXT_FIELD;
@@ -625,6 +630,11 @@ static int attribute_context_allowed(const TzJvmClass *c,
   if(cp_utf8_equals(c,a->name_index,code_only[i]))return context==ATTR_CONTEXT_CODE;
  for(i=0u;i<sizeof(class_only)/sizeof(class_only[0]);i++)
   if(cp_utf8_equals(c,a->name_index,class_only[i]))return context==ATTR_CONTEXT_CLASS;
+ for(i=0u;i<sizeof(no_code)/sizeof(no_code[0]);i++)
+  if(cp_utf8_equals(c,a->name_index,no_code[i]))return context!=ATTR_CONTEXT_CODE;
+ for(i=0u;i<sizeof(record_component)/sizeof(record_component[0]);i++)
+  if(cp_utf8_equals(c,a->name_index,record_component[i]))
+   return context!=ATTR_CONTEXT_RECORD_COMPONENT||i<sizeof(record_component)/sizeof(record_component[0]);
  return 1; /* Unknown attributes are opaque and context-neutral. */
 }
 static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m,
