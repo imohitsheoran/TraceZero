@@ -604,7 +604,9 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
     a->length>c->source_length-a->data_offset)return 0;
  if(cp_utf8_equals(c,a->name_index,"ConstantValue"))
   return attr_payload_u2_index(c,a,0u);
- if(cp_utf8_equals(c,a->name_index,"Signature")||cp_utf8_equals(c,a->name_index,"SourceFile"))
+ if(cp_utf8_equals(c,a->name_index,"Signature"))
+  return validate_signature_attribute(c,a);
+ if(cp_utf8_equals(c,a->name_index,"SourceFile"))
   return attr_payload_u2_index(c,a,1u);
  if(cp_utf8_equals(c,a->name_index,"NestHost"))
   return c->major_version>=55u&&attr_payload_u2_index(c,a,7u);
