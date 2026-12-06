@@ -525,9 +525,16 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
  if(cp_utf8_equals(c,a->name_index,"BootstrapMethods")) {
   if(c->major_version<51u)return 0;
   n=rd_u16be(&r);
-  for(i=0;i<n;i++){uint16_t j;x=rd_u16be(&r);{uint16_t count=rd_u16be(&r);
+  for(i=0;i<n;i++){
+   uint16_t j,count;x=rd_u16be(&r);count=rd_u16be(&r);
    if(!cp_index_ok(c,x,15u))return 0;
-   for(j=0;j<count;j++){y=rd_u16be(&r);if(!cp_index_ok(c,y,0u))return 0;}}
+   for(j=0;j<count;j++){
+    uint8_t tag;y=rd_u16be(&r);
+    if(!cp_index_ok(c,y,0u))return 0;
+    tag=c->constant_pool[y].tag;
+    if(tag!=3u&&tag!=4u&&tag!=5u&&tag!=6u&&tag!=7u&&
+       tag!=8u&&tag!=15u&&tag!=16u&&tag!=17u)return 0;
+   }
   }
   return !r.err&&r.pos==r.len;
  }
@@ -883,6 +890,18 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
      !validate_fixed_attribute(out,&out->attributes[i]))
    return fail(out,TZ_JVM_E_STRUCTURE,&r);
  if(!valid_module_class(out))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ {
+  uint16_t bootstrap_count=0u;
+  for(i=0u;i<out->attributes_count;i++)if(cp_utf8_equals(out,out->attributes[i].name_index,"BootstrapMethods")) {
+   Reader br=rd_init(out->source+out->attributes[i].data_offset,out->attributes[i].length);
+   bootstrap_count=rd_u16be(&br);
+  }
+  for(i=1u;i<out->constant_pool_count;i++) {
+   const TzJvmCpEntry *entry=&out->constant_pool[i];
+   if((entry->tag==17u||entry->tag==18u)&&entry->a>=bootstrap_count)
+    return fail(out,TZ_JVM_E_CONSTANT_REF,&r);
+  }
+ }
  if(r.err||r.pos!=r.len)return fail(out,TZ_JVM_E_BOUNDS,&r);
  out->bytes_consumed=r.pos;out->status=TZ_JVM_OK;return TZ_JVM_OK;
 }
