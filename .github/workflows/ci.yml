@@ -59,6 +59,8 @@ jobs:
       - name: Verify static deployment bundle and hosting policy
         run: |
           test -s dist/index.html
+          grep -Eq '<script[^>]+src=' dist/index.html
+          ! grep -Eq '<script[^>]*>[^<]+' dist/index.html
           test -d dist/assets
           find dist/assets -type f | grep -q .
           node --input-type=module -e "import fs from 'node:fs'; const c=JSON.parse(fs.readFileSync('vercel.json','utf8')); if(c.framework!=='vite'||c.outputDirectory!=='dist'||!c.rewrites?.length||!c.headers?.length) process.exit(1)"
