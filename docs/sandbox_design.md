@@ -60,7 +60,6 @@ Synthetic reproduction target of 60% is an indicative product metric, not a safe
 
 This phase delivers the design and threat model only. It does not implement dynamic execution, run customer binaries, enable networking, or claim sandbox containment. Implementation belongs to the later reproduction phase after review and sign-off.
 
-
 ## 8. Trust boundaries and run lifecycle
 
 The proposed topology has four separate security domains:
@@ -123,4 +122,6 @@ The manifest must bind the final input and execution configuration. A report mus
 - [ ] Backend isolation prototype and adversarial tests completed.
 - [ ] Security sign-off granted for any customer-artifact execution.
 
-Phase 1 remains a design deliverable. The unchecked items are release blockers, not permission to enable execution.
+Phase 1 remains a design deliverable. The unchecked items are release blockers, not permission to enable execution
+
+.
