@@ -848,6 +848,40 @@ TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out
  return status;
 }
 
+static int validate_code_nested_semantics(const TzJvmClass *cf,
+                                          const TzJvmAttribute *a,
+                                          const TzJvmCodeView *code) {
+ Reader r=rd_init(cf->source+a->data_offset,a->length);
+ uint16_t count,i;
+ if(cp_utf8_equals(cf,a->name_index,"LineNumberTable")) {
+  count=rd_u16be(&r);
+  for(i=0u;i<count;i++) {
+   uint16_t start=rd_u16be(&r);(void)rd_u16be(&r);
+   if(start>=code->code_length)return 0;
+  }
+  return !r.err&&r.pos==r.len;
+ }
+ if(cp_utf8_equals(cf,a->name_index,"LocalVariableTable")||
+    cp_utf8_equals(cf,a->name_index,"LocalVariableTypeTable")) {
+  int descriptors=cp_utf8_equals(cf,a->name_index,"LocalVariableTable");
+  count=rd_u16be(&r);
+  for(i=0u;i<count;i++) {
+   uint16_t start=rd_u16be(&r),length=rd_u16be(&r);
+   uint16_t name=rd_u16be(&r),type=rd_u16be(&r),slot=rd_u16be(&r);
+   unsigned width=1u;
+   if((uint32_t)start+(uint32_t)length>code->code_length||
+      !cp_index_ok(cf,name,1u)||!cp_index_ok(cf,type,1u))return 0;
+   if(descriptors) {
+    const TzJvmCpEntry *descriptor=&cf->constant_pool[type];
+    if(!tz_jvm_validate_descriptor(descriptor->bytes,descriptor->length,0))return 0;
+    if(descriptor->length==1u&&(descriptor->bytes[0]=='J'||descriptor->bytes[0]=='D'))width=2u;
+   }
+   if(slot>=code->max_locals||width>(unsigned)code->max_locals-slot)return 0;
+  }
+  return !r.err&&r.pos==r.len;
+ }
+ return 1;
+}
 TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribute *a,TzJvmCodeView *out) {
  Reader r;uint16_t i,stack_maps=0u,visible_type_annotations=0u,invisible_type_annotations=0u;uint32_t n;size_t end;
  if(!cf||!a||!out||!cf->source||a->data_offset>cf->source_length||
@@ -882,7 +916,8 @@ TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribu
      ++invisible_type_annotations>1u)return TZ_JVM_E_STRUCTURE;
   if(!cp_index_ok(cf,nested.name_index,1u)||length>r.len-r.pos||
      !attribute_context_allowed(cf,&nested,ATTR_CONTEXT_CODE)||
-     !validate_fixed_attribute(cf,&nested))return TZ_JVM_E_STRUCTURE;
+     !validate_fixed_attribute(cf,&nested)||
+     !validate_code_nested_semantics(cf,&nested,out))return TZ_JVM_E_STRUCTURE;
   if(cp_utf8_equals(cf,nested.name_index,"StackMapTable")&&
      (cf->major_version<50u||!tz_jvm_validate_stack_map_table(cf,&nested,out)))return TZ_JVM_E_STRUCTURE;
   (void)rd_bytes(&r,length);
