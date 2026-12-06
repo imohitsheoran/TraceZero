@@ -32,14 +32,19 @@ static int descriptor_type(const uint8_t *p,size_t n,size_t *pos,int allow_void)
  case 'V':
   if(allow_void&&arrays==0u){(*pos)++;return 1;}return 0;
  case 'L':{
-  size_t start;
-  (*pos)++;start=*pos;
+  size_t start,segment_start;
+  (*pos)++;start=*pos;segment_start=start;
   while(*pos<n&&p[*pos]!=';'){
    uint8_t ch=p[*pos];
-   if(ch=='.'||ch=='['||ch=='('||ch==')')return 0;
+   /* JVMS 4.2.1: internal names use non-empty slash-separated
+      unqualified-name components; descriptor delimiters are forbidden. */
+   if(ch=='/' ){
+    if(*pos==segment_start)return 0;
+    segment_start=*pos+1u;
+   } else if(ch=='.'||ch=='['||ch=='('||ch==')'||ch=='\\0')return 0;
    (*pos)++;
   }
-  if(*pos==start||*pos>=n)return 0;
+  if(*pos==start||*pos>=n||*pos==segment_start)return 0;
   (*pos)++;return 1;
  }
  default:return 0;
