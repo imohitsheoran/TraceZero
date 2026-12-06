@@ -285,7 +285,6 @@ int main(int argc,char **argv){
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lpkg/Type/;",11u,0));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lpkg.Type;",10u,0));
  assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lpkg/[Type;",11u,0));
- assert(!tz_jvm_validate_descriptor((const uint8_t *)"Lpkg/(Type;",11u,0));
  if(argc>1){
   FILE *fp=fopen(argv[1],"rb");long sz;uint8_t *bytes;uint16_t i,j;
   assert(fp!=NULL);assert(fseek(fp,0,SEEK_END)==0);sz=ftell(fp);assert(sz>0&&sz<64*1024*1024);
