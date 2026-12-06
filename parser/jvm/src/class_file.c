@@ -66,6 +66,24 @@ int tz_jvm_validate_descriptor(const uint8_t *p,size_t n,int is_method) {
  }else if(!descriptor_type(p,n,&pos,0))return 0;
  return pos==n;
 }
+static int valid_internal_name(const uint8_t *name,size_t length) {
+ size_t i,segment=0u;
+ if(!name||length==0u)return 0;
+ for(i=0u;i<length;i++) {
+  uint8_t ch=name[i];
+  if(ch=='/') {
+   if(i==segment)return 0;
+   segment=i+1u;
+  } else if(ch=='.'||ch==';'||ch=='['||ch=='('||ch==')'||ch=='\0')return 0;
+ }
+ return segment<length;
+}
+static int valid_class_constant_name(const TzJvmCpEntry *name) {
+ if(!name||!name->bytes||name->length==0u)return 0;
+ if(name->bytes[0]=='[')
+  return tz_jvm_validate_descriptor(name->bytes,name->length,0);
+ return valid_internal_name(name->bytes,name->length);
+}
 static int valid_member_descriptor(const TzJvmClass *c,uint16_t index,int is_method) {
  const TzJvmCpEntry *e;
  if(!cp_index_ok(c,index,1u))return 0;
@@ -97,8 +115,11 @@ static int validate_cp(const TzJvmClass *c) {
    if((e->tag==16u&&c->major_version<51u)||
       ((e->tag==19u||e->tag==20u)&&c->major_version<53u)||
       !cp_index_ok(c,e->a,1u)) return 0;
+   if(e->tag==7u&&!valid_class_constant_name(&c->constant_pool[e->a]))return 0;
    if(e->tag==16u&&!tz_jvm_validate_descriptor(
       c->constant_pool[e->a].bytes,c->constant_pool[e->a].length,1))return 0;
+   if(e->tag==20u&&!valid_internal_name(c->constant_pool[e->a].bytes,
+                                       c->constant_pool[e->a].length))return 0;
    break;
   case 9: case 10: case 11: {
    const TzJvmCpEntry *nt;
