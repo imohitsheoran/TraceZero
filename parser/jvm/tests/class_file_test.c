@@ -19,6 +19,13 @@ int main(int argc,char **argv){
  memcpy(bad,hello,sizeof(hello));bad[11]=0;bad[12]=1;
  assert(tz_jvm_parse_class(bad,sizeof(bad),&c)!=TZ_JVM_OK);
  assert(tz_jvm_parse_class(hello,sizeof(hello)-1u,&c)!=TZ_JVM_OK);
+ memcpy(bad,hello,sizeof(hello));bad[5]=1;
+ assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_VERSION);
+ memcpy(bad,hello,sizeof(hello));bad[6]=0;bad[7]=45;bad[5]=3;
+ assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_OK);tz_jvm_class_free(&c);
+ bad[5]=4;assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_VERSION);
+ memcpy(bad,hello,sizeof(hello));bad[6]=0;bad[7]=56;bad[4]=0xff;bad[5]=0xff;
+ assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_OK);tz_jvm_class_free(&c);
  {
   static const uint8_t code_attr[]={0,1,0,1,0,0,0,1,0xb1,0,0,0,0};
   static const uint8_t code_name[]={'C','o','d','e'};
