@@ -22,6 +22,8 @@ def _write_jar(path: Path, entries: list[tuple[str, bytes, int | None]]) -> None
         [("safe.txt", b"ok", None), ("../escape.txt", b"bad", None)],
         [("safe.txt", b"ok", None), ("safe.txt", b"duplicate", None)],
         [("A.txt", b"one", None), ("a.TXT", b"two", None)],
+        [("node", b"file", None), ("node/child.txt", b"child", None)],
+        [("node/child.txt", b"child", None), ("node", b"file", None)],
         [("link", b"target", stat.S_IFLNK | 0o777)],
         [("folder\\\\escape.txt", b"bad", None)],
     ],
