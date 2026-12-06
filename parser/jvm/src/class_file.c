@@ -466,7 +466,11 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
  if(magic!=0xcafebabeu)return fail(out,TZ_JVM_E_MAGIC,&r);
  out->source=data;out->source_length=length;
  out->minor_version=rd_u16be(&r);out->major_version=rd_u16be(&r);
- if(out->major_version<45u||out->major_version>100u)return fail(out,TZ_JVM_E_VERSION,&r);
+ if(out->major_version<45u||out->major_version>100u||
+    (out->major_version==45u&&out->minor_version>3u)||
+    (out->major_version>=46u&&out->major_version<56u&&out->minor_version!=0u)||
+    (out->major_version>=56u&&out->minor_version!=0u&&out->minor_version!=65535u))
+  return fail(out,TZ_JVM_E_VERSION,&r);
  out->constant_pool_count=rd_u16be(&r);
  if(out->constant_pool_count==0u)return fail(out,TZ_JVM_E_STRUCTURE,&r);
  out->constant_pool=(TzJvmCpEntry*)calloc(out->constant_pool_count,sizeof(*out->constant_pool));
