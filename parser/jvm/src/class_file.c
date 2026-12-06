@@ -618,6 +618,21 @@ static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m,
 }
 
 static TzJvmStatus validate_bytecode_internal(const TzJvmClass *cf,const TzJvmCodeView *view,size_t *error_pc,uint32_t *error_detail);
+static int class_constant_is_array(const TzJvmClass *c,uint16_t index) {
+ const TzJvmCpEntry *class_entry,*name;
+ if(!cp_index_ok(c,index,7u))return 1;
+ class_entry=&c->constant_pool[index];
+ if(!cp_index_ok(c,class_entry->a,1u))return 1;
+ name=&c->constant_pool[class_entry->a];
+ return name->length>0u&&name->bytes[0]=='[';
+}
+static int class_constant_name_equals(const TzJvmClass *c,uint16_t index,
+                                      const char *expected) {
+ const TzJvmCpEntry *class_entry;
+ if(!cp_index_ok(c,index,7u))return 0;
+ class_entry=&c->constant_pool[index];
+ return cp_utf8_equals(c,class_entry->a,expected);
+}
 static int valid_module_class(const TzJvmClass *c) {
  const TzJvmCpEntry *this_class;
  uint16_t i,module_attributes=0u;
@@ -669,10 +684,25 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
  }
  if(!validate_cp(out))return fail(out,TZ_JVM_E_CONSTANT_REF,&r);
  out->access_flags=rd_u16be(&r);out->this_class=rd_u16be(&r);out->super_class=rd_u16be(&r);
- if(!cp_index_ok(out,out->this_class,7u)||(out->super_class&&!cp_index_ok(out,out->super_class,7u)))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ if(!cp_index_ok(out,out->this_class,7u)||(out->super_class&&!cp_index_ok(out,out->super_class,7u))||
+    class_constant_is_array(out,out->this_class)||
+    (out->super_class&&(class_constant_is_array(out,out->super_class)||out->super_class==out->this_class))||
+    ((out->access_flags&0x0010u)&&(out->access_flags&0x0400u))||
+    ((out->access_flags&0x0200u)&&
+     (!(out->access_flags&0x0400u)||(out->access_flags&0x0010u)))||
+    ((out->access_flags&0x2000u)&&!(out->access_flags&0x0200u))||
+    (!(out->access_flags&0x8000u)&&
+     ((class_constant_name_equals(out,out->this_class,"java/lang/Object")&&out->super_class!=0u)||
+      (!class_constant_name_equals(out,out->this_class,"java/lang/Object")&&out->super_class==0u))))
+  return fail(out,TZ_JVM_E_STRUCTURE,&r);
  out->interface_count=rd_u16be(&r);
  if(out->interface_count){out->interfaces=(uint16_t*)calloc(out->interface_count,sizeof(uint16_t));if(!out->interfaces)return fail(out,TZ_JVM_E_LIMIT,&r);}
- for(i=0;i<out->interface_count;i++){out->interfaces[i]=rd_u16be(&r);if(!cp_index_ok(out,out->interfaces[i],7u))return fail(out,TZ_JVM_E_STRUCTURE,&r);}
+ for(i=0;i<out->interface_count;i++){
+  uint16_t j;out->interfaces[i]=rd_u16be(&r);
+  if(!cp_index_ok(out,out->interfaces[i],7u)||class_constant_is_array(out,out->interfaces[i])||
+     out->interfaces[i]==out->this_class)return fail(out,TZ_JVM_E_STRUCTURE,&r);
+  for(j=0u;j<i;j++)if(out->interfaces[j]==out->interfaces[i])return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ }
  out->fields_count=rd_u16be(&r);
  if(!parse_members(&r,out,out->fields_count,&out->fields,0))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  for(i=0;i<out->fields_count;i++)if(!validate_member_attributes(out,&out->fields[i],0))return fail(out,TZ_JVM_E_STRUCTURE,&r);
