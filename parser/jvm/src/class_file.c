@@ -602,12 +602,38 @@ static int constant_value_matches_field(const TzJvmClass *c,const TzJvmMember *m
         memcmp(descriptor->bytes,"Ljava/lang/String;",18u)==0&&
         c->constant_pool[index].tag==8u;
 }
+enum { ATTR_CONTEXT_CLASS=0, ATTR_CONTEXT_FIELD=1,
+       ATTR_CONTEXT_METHOD=2, ATTR_CONTEXT_CODE=3 };
+static int attribute_context_allowed(const TzJvmClass *c,
+                                     const TzJvmAttribute *a,int context) {
+ static const char *const field_only[]={"ConstantValue"};
+ static const char *const method_only[]={"Code","Exceptions","AnnotationDefault",
+   "MethodParameters","RuntimeVisibleParameterAnnotations",
+   "RuntimeInvisibleParameterAnnotations"};
+ static const char *const code_only[]={"StackMapTable","LineNumberTable",
+   "LocalVariableTable","LocalVariableTypeTable"};
+ static const char *const class_only[]={"SourceFile","InnerClasses","EnclosingMethod",
+   "SourceDebugExtension","BootstrapMethods","Module","ModulePackages",
+   "ModuleTarget","ModuleResolution","ModuleHashes","ModuleMainClass",
+   "NestHost","NestMembers","Record","PermittedSubclasses"};
+ size_t i;
+ for(i=0u;i<sizeof(field_only)/sizeof(field_only[0]);i++)
+  if(cp_utf8_equals(c,a->name_index,field_only[i]))return context==ATTR_CONTEXT_FIELD;
+ for(i=0u;i<sizeof(method_only)/sizeof(method_only[0]);i++)
+  if(cp_utf8_equals(c,a->name_index,method_only[i]))return context==ATTR_CONTEXT_METHOD;
+ for(i=0u;i<sizeof(code_only)/sizeof(code_only[0]);i++)
+  if(cp_utf8_equals(c,a->name_index,code_only[i]))return context==ATTR_CONTEXT_CODE;
+ for(i=0u;i<sizeof(class_only)/sizeof(class_only[0]);i++)
+  if(cp_utf8_equals(c,a->name_index,class_only[i]))return context==ATTR_CONTEXT_CLASS;
+ return 1; /* Unknown attributes are opaque and context-neutral. */
+}
 static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m,
                                       int is_method) {
  uint16_t i,constant_values=0u;
  for(i=0;i<m->attribute_count;i++) {
   const TzJvmAttribute *attribute=&m->attributes[i];
-  if(!validate_fixed_attribute(c,attribute))return 0;
+  if(!attribute_context_allowed(c,attribute,is_method?ATTR_CONTEXT_METHOD:ATTR_CONTEXT_FIELD)||
+     !validate_fixed_attribute(c,attribute))return 0;
   if(cp_utf8_equals(c,attribute->name_index,"ConstantValue")) {
    constant_values++;
    if(is_method||constant_values>1u||
@@ -741,7 +767,10 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
  }
  out->attributes_count=rd_u16be(&r);
  if(!parse_attributes(&r,out,out->attributes_count,&out->attributes))return fail(out,TZ_JVM_E_STRUCTURE,&r);
- for(i=0;i<out->attributes_count;i++)if(!validate_fixed_attribute(out,&out->attributes[i]))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ for(i=0;i<out->attributes_count;i++)
+  if(!attribute_context_allowed(out,&out->attributes[i],ATTR_CONTEXT_CLASS)||
+     !validate_fixed_attribute(out,&out->attributes[i]))
+   return fail(out,TZ_JVM_E_STRUCTURE,&r);
  if(!valid_module_class(out))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  if(r.err||r.pos!=r.len)return fail(out,TZ_JVM_E_BOUNDS,&r);
  out->bytes_consumed=r.pos;out->status=TZ_JVM_OK;return TZ_JVM_OK;
@@ -786,6 +815,7 @@ TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribu
   nested.name_index=rd_u16be(&r);length=rd_u32be(&r);nested.length=length;
   nested.data_offset=a->data_offset+r.pos;
   if(!cp_index_ok(cf,nested.name_index,1u)||length>r.len-r.pos||
+     !attribute_context_allowed(cf,&nested,ATTR_CONTEXT_CODE)||
      !validate_fixed_attribute(cf,&nested))return TZ_JVM_E_STRUCTURE;
   if(cp_utf8_equals(cf,nested.name_index,"StackMapTable")&&
      (cf->major_version<50u||!tz_jvm_validate_stack_map_table(cf,&nested,out)))return TZ_JVM_E_STRUCTURE;
