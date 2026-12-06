@@ -181,10 +181,36 @@ def parse_main():
     p=argparse.ArgumentParser();p.add_argument("input",type=Path);p.add_argument("-o","--output",type=Path,required=True);p.add_argument("--force",action="store_true");a=p.parse_args()
     try:parse_path(a.input,a.output,a.force);print(json.dumps({"ok":True,"output":str(a.output)}))
     except Exception as e:print(json.dumps({"ok":False,"error":str(e)}));raise SystemExit(2)
+def _safe_restore_filename(original_meta: dict) -> str:
+    """Return a single safe filename; ByteBr metadata is untrusted input."""
+    if not isinstance(original_meta, dict):
+        raise ValueError("invalid original-file metadata")
+    filename = original_meta.get("file_name")
+    if filename is None:
+        name = original_meta.get("name")
+        extension = original_meta.get("binaryExtension")
+        if not isinstance(name, str) or not isinstance(extension, str):
+            raise ValueError("invalid original filename metadata")
+        filename = name + extension
+    if (not isinstance(filename, str) or not filename or filename in (".", "..")
+            or "\x00" in filename or "/" in filename or "\\" in filename
+            or ":" in filename or Path(filename).name != filename):
+        raise ValueError("unsafe original filename in ByteBr metadata")
+    return filename
+
+
+def restore_path(src: Path, out: Path, force=False) -> Path:
+    body, data = decode_bytebr(src.read_bytes())
+    filename = _safe_restore_filename(body.get("original"))
+    destination = out / filename
+    atomic_write(destination, data, force)
+    return destination
+
+
 def restore_main():
     p=argparse.ArgumentParser();p.add_argument("input",type=Path);p.add_argument("-o","--output",type=Path,required=True);p.add_argument("--force",action="store_true");a=p.parse_args()
     try:
-        body,data=decode_bytebr(a.input.read_bytes());name=body["original"]["name"]+body["original"]["binaryExtension"];atomic_write(a.output/name,data,a.force);print(json.dumps({"ok":True,"output":str(a.output/name)}))
+        destination=restore_path(a.input,a.output,a.force);print(json.dumps({"ok":True,"output":str(destination)}))
     except Exception as e:print(json.dumps({"ok":False,"error":str(e)}));raise SystemExit(1)
 def verify_main():
     p=argparse.ArgumentParser();p.add_argument("input",type=Path);p.add_argument("original",nargs="?",type=Path);a=p.parse_args()
