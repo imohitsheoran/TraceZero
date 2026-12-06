@@ -375,5 +375,25 @@ int main(int argc,char **argv){
   cp[2].bytes=class_sig;cp[2].length=(uint16_t)(sizeof(class_sig)-1u);
   assert(tz_jvm_validate_attribute(&cf,&a)==1);
  }
+ {
+  static const uint8_t constant_name[]="ConstantValue";
+  uint8_t payload[]={0,2};
+  TzJvmCpEntry cp[3];TzJvmClass cf;TzJvmAttribute attr;
+  memset(cp,0,sizeof(cp));memset(&cf,0,sizeof(cf));memset(&attr,0,sizeof(attr));
+  cp[1].tag=1;cp[1].bytes=constant_name;
+  cp[1].length=(uint16_t)(sizeof(constant_name)-1u);
+  cp[2].tag=7;
+  cf.constant_pool=cp;cf.constant_pool_count=3;cf.source=payload;
+  cf.source_length=sizeof(payload);
+  attr.name_index=1;attr.length=sizeof(payload);attr.data_offset=0;
+  /* A class reference is not a legal ConstantValue payload. */
+  assert(tz_jvm_validate_attribute(&cf,&attr)==0);
+  cp[2].tag=8;
+  assert(tz_jvm_validate_attribute(&cf,&attr)==1);
+  cp[2].tag=5;
+  assert(tz_jvm_validate_attribute(&cf,&attr)==1);
+  attr.length=1;
+  assert(tz_jvm_validate_attribute(&cf,&attr)==0);
+ }
  puts("JVM class parser tests passed");return 0;
 }
