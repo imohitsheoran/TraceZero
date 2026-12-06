@@ -62,8 +62,12 @@ export default function App() {
         claim: `Leading bytes match the ${artifactKind} signature`, source: 'browser-header-check',
         verified: false, provenance: { artifact_sha256: digest, offset: '0x0' }
       }];
-      let status = 'Header check only';
-      if (API_BASE && ['Java class file', 'ZIP / JAR archive', 'JVM diagnostic artifact', 'ByteBr package'].includes(artifactKind)) {
+      const supportedArtifact = ['Java class file', 'ZIP / JAR archive', 'JVM diagnostic artifact', 'ByteBr package'].includes(artifactKind);
+      if (supportedArtifact && !API_BASE) {
+        throw new Error('Full parser is not available in this deployment. No analysis was performed and no header-only result was saved. Configure the local parser runtime before retrying.');
+      }
+      let status = 'Header signature observed; structural parsing not requested';
+      if (API_BASE && supportedArtifact) {
         const body = new FormData(); body.append('file', file);
         const endpoint = artifactKind === 'Java class file' ? '/v1/inspect/class' : artifactKind === 'ZIP / JAR archive' ? '/v1/inspect/jar' : artifactKind === 'ByteBr package' ? '/v1/bytebr/verify' : '/v1/inspect/stacktrace';
         const response = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', body, credentials: 'include' });
