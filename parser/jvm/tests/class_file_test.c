@@ -31,10 +31,10 @@ int main(int argc,char **argv){
  assert(c.bytes_consumed==sizeof(hello));tz_jvm_class_free(&c);
  memcpy(bad,hello,sizeof(hello));bad[0]=0;assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_MAGIC);
  /* CONSTANT_Class names must be valid internal names or array descriptors. */
- memcpy(bad,hello,sizeof(hello));bad[25]='/';assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_CONSTANT_REF);
- memcpy(bad,hello,sizeof(hello));bad[20]='/';assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_CONSTANT_REF);
- memcpy(bad,hello,sizeof(hello));bad[35]='/';assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_CONSTANT_REF);
- memcpy(bad,hello,sizeof(hello));bad[25]='.';assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_CONSTANT_REF);
+ memcpy(bad,hello,sizeof(hello));bad[28]='/';assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_CONSTANT_REF);
+ memcpy(bad,hello,sizeof(hello));bad[23]='/';assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_CONSTANT_REF);
+ memcpy(bad,hello,sizeof(hello));bad[38]='/';assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_CONSTANT_REF);
+ memcpy(bad,hello,sizeof(hello));bad[28]='.';assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_CONSTANT_REF);
  memcpy(bad,hello,sizeof(hello));bad[11]=0;bad[12]=5;
  assert(tz_jvm_parse_class(bad,sizeof(bad),&c)!=TZ_JVM_OK);
  memcpy(bad,hello,sizeof(hello));bad[11]=0;bad[12]=1;
