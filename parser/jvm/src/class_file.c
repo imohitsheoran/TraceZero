@@ -617,6 +617,22 @@ static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m,
 }
 
 static TzJvmStatus validate_bytecode_internal(const TzJvmClass *cf,const TzJvmCodeView *view,size_t *error_pc,uint32_t *error_detail);
+static int valid_module_class(const TzJvmClass *c) {
+ const TzJvmCpEntry *this_class;
+ uint16_t i,module_attributes=0u;
+ if((c->access_flags&0x8000u)==0u)return 1;
+ if(c->access_flags!=0x8000u||c->major_version<53u||c->super_class!=0u||
+    c->interface_count!=0u||c->fields_count!=0u||c->methods_count!=0u||
+    !cp_index_ok(c,c->this_class,7u))return 0;
+ this_class=&c->constant_pool[c->this_class];
+ if(!cp_index_ok(c,this_class->a,1u)||
+    !cp_utf8_equals(c,this_class->a,"module-info"))return 0;
+ for(i=0u;i<c->attributes_count;i++) {
+  const TzJvmAttribute *attribute=&c->attributes[i];
+  if(cp_utf8_equals(c,attribute->name_index,"Module"))module_attributes++;
+ }
+ return module_attributes==1u;
+}
 static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClass *out) {
  Reader r;uint32_t magic;uint16_t i;TzJvmStatus code_status;size_t code_pc=0u;uint32_t code_detail=0u;
  if(!out||(!data&&length))return TZ_JVM_E_ARGUMENT;
@@ -695,6 +711,7 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
  out->attributes_count=rd_u16be(&r);
  if(!parse_attributes(&r,out,out->attributes_count,&out->attributes))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  for(i=0;i<out->attributes_count;i++)if(!validate_fixed_attribute(out,&out->attributes[i]))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ if(!valid_module_class(out))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  if(r.err||r.pos!=r.len)return fail(out,TZ_JVM_E_BOUNDS,&r);
  out->bytes_consumed=r.pos;out->status=TZ_JVM_OK;return TZ_JVM_OK;
 }
