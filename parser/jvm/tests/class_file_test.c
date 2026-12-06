@@ -14,7 +14,8 @@ int main(int argc,char **argv){
  {
   static const uint8_t method_type_class[]={
    0xca,0xfe,0xba,0xbe,0,0,0,50,0,5,
-   7,0,2,1,0,1,'C',16,0,4,1,0,3,'(',')','V',
+   7,0,2,1,0,16,'j','a','v','a','/','l','a','n','g','/','O','b','j','e','c','t',
+   16,0,4,1,0,3,'(',')','V',
    0,0x21,0,1,0,0,0,0,0,0,0,0,0,0
   };
   TzJvmClass versioned;
@@ -23,7 +24,7 @@ int main(int argc,char **argv){
     supported[7]=51;
     assert(tz_jvm_parse_class(supported,sizeof(supported),&versioned)==TZ_JVM_OK);
     tz_jvm_class_free(&versioned);
-    supported[24]='V';supported[25]=')';
+    supported[38]='V';supported[39]=')';
     assert(tz_jvm_parse_class(supported,sizeof(supported),&versioned)==TZ_JVM_E_CONSTANT_REF);
   }
  }
