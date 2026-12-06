@@ -88,3 +88,44 @@ def test_analyzer_does_not_link_partial_class_or_method_names():
     candidate = analyze(crash, locations)[0]
     assert candidate["supports"] == ["valid"]
     assert "stacktrace:line 0" in candidate["provenance"]["input_refs"]
+
+
+
+def test_analyzer_skips_malformed_exception_and_location_records():
+    crash = {
+        "artifact_sha256": "not-a-sha",
+        "exceptions": [
+            None,
+            {"type": None, "frames": []},
+            {"type": "java.lang.NullPointerException", "frames": "not-a-list",
+             "raw_line_no": "unknown"},
+        ],
+    }
+    locations = [
+        None,
+        {"record": None},
+        {"id": "bad", "claim": 42},
+        {"id": "valid", "claim": "app.Safe.run resolved to ()V"},
+    ]
+    candidates = analyze(crash, locations)
+    assert len(candidates) == 1
+    assert candidates[0]["supports"] == []
+    assert candidates[0]["provenance"]["artifact_sha256"] == "0" * 64
+    assert candidates[0]["provenance"]["input_refs"] == ["crash:NullPointerException"]
+
+
+def test_analyzer_rejects_invalid_container_shapes_without_raising():
+    assert analyze(None, []) == []
+    assert analyze({"exceptions": "not-a-list"}, []) == []
+    assert analyze({"exceptions": [{"type": "java.lang.NullPointerException"}]}, None)[0]["supports"] == []
+
+
+def test_analyzer_ignores_invalid_line_numbers_and_boolean_values():
+    crash = {"exceptions": [{
+        "type": "java.lang.NullPointerException",
+        "raw_line_no": True,
+        "frames": [{"class": "app.A", "method": "run", "raw_line_no": -1},
+                   {"class": "app.B", "method": "run", "raw_line_no": 0}],
+    }]}
+    refs = analyze(crash, [])[0]["provenance"]["input_refs"]
+    assert refs == ["crash:NullPointerException", "stacktrace:line 0"]
