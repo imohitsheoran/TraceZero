@@ -34,5 +34,7 @@ def test_parse_path_rejects_unsafe_duplicate_or_special_jar_entries(
     source = tmp_path / "input.jar"
     _write_jar(source, entries)
 
+    output = tmp_path / "out"
     with pytest.raises(ValueError):
-        parse_path(source, tmp_path / "out")
+        parse_path(source, output)
+    assert not [path for path in output.rglob("*") if path.is_file()]
