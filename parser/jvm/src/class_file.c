@@ -544,10 +544,38 @@ int tz_jvm_validate_stack_map_table(const TzJvmClass *cf,const TzJvmAttribute *a
  }
  {int valid=!r.err&&r.pos==r.len;free(boundary);return valid;}
 }
-static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m) {
- uint16_t i;
- for(i=0;i<m->attribute_count;i++)
-  if(!validate_fixed_attribute(c,&m->attributes[i]))return 0;
+static int constant_value_matches_field(const TzJvmClass *c,const TzJvmMember *m,
+                                       const TzJvmAttribute *attribute) {
+ Reader r=rd_init(c->source+attribute->data_offset,attribute->length);
+ uint16_t index=rd_u16be(&r);
+ const TzJvmCpEntry *descriptor;
+ uint8_t type;
+ if(r.err||r.pos!=r.len||!cp_index_ok(c,m->descriptor_index,1u)||
+    !cp_index_ok(c,index,0u))return 0;
+ descriptor=&c->constant_pool[m->descriptor_index];
+ if(descriptor->length==0u)return 0;
+ type=descriptor->bytes[0];
+ if(type=='B'||type=='C'||type=='I'||type=='S'||type=='Z')
+  return c->constant_pool[index].tag==3u;
+ if(type=='F')return c->constant_pool[index].tag==4u;
+ if(type=='J')return c->constant_pool[index].tag==5u;
+ if(type=='D')return c->constant_pool[index].tag==6u;
+ return descriptor->length==18u&&
+        memcmp(descriptor->bytes,"Ljava/lang/String;",18u)==0&&
+        c->constant_pool[index].tag==8u;
+}
+static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m,
+                                      int is_method) {
+ uint16_t i,constant_values=0u;
+ for(i=0;i<m->attribute_count;i++) {
+  const TzJvmAttribute *attribute=&m->attributes[i];
+  if(!validate_fixed_attribute(c,attribute))return 0;
+  if(cp_utf8_equals(c,attribute->name_index,"ConstantValue")) {
+   constant_values++;
+   if(is_method||constant_values>1u||
+      !constant_value_matches_field(c,m,attribute))return 0;
+  }
+ }
  return 1;
 }
 
@@ -593,10 +621,10 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
  for(i=0;i<out->interface_count;i++){out->interfaces[i]=rd_u16be(&r);if(!cp_index_ok(out,out->interfaces[i],7u))return fail(out,TZ_JVM_E_STRUCTURE,&r);}
  out->fields_count=rd_u16be(&r);
  if(!parse_members(&r,out,out->fields_count,&out->fields,0))return fail(out,TZ_JVM_E_STRUCTURE,&r);
- for(i=0;i<out->fields_count;i++)if(!validate_member_attributes(out,&out->fields[i]))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ for(i=0;i<out->fields_count;i++)if(!validate_member_attributes(out,&out->fields[i],0))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  out->methods_count=rd_u16be(&r);
  if(!parse_members(&r,out,out->methods_count,&out->methods,1))return fail(out,TZ_JVM_E_STRUCTURE,&r);
- for(i=0;i<out->methods_count;i++)if(!validate_member_attributes(out,&out->methods[i]))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ for(i=0;i<out->methods_count;i++)if(!validate_member_attributes(out,&out->methods[i],1))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  /* Validate every Code attribute before accepting the class structure. */
  for(i=0;i<out->methods_count;i++) {
   uint16_t j, code_count=0u;
