@@ -56,6 +56,71 @@ Before any customer artifact execution: independent security review, escape/cont
 
 Synthetic reproduction target of 60% is an indicative product metric, not a safety criterion or guarantee.
 
-## 8. Phase boundary
+## 12. Phase boundary
 
 This phase delivers the design and threat model only. It does not implement dynamic execution, run customer binaries, enable networking, or claim sandbox containment. Implementation belongs to the later reproduction phase after review and sign-off.
+
+
+## 8. Trust boundaries and run lifecycle
+
+The proposed topology has four separate security domains:
+
+1. **Control plane:** authenticates the requester, authorizes the run, allocates a one-time run ID and nonce, and selects a reviewed runtime image.
+2. **Artifact staging:** accepts a size-limited, hash-checked input and exposes it to the guest through a read-only channel. It does not expose host paths.
+3. **Disposable guest:** executes only the fixed launcher and structured argument vector. It has no credentials, network, host mounts, or route to supervisor services.
+4. **Evidence sink:** receives bounded output from the supervisor after collection. The guest cannot address or mount this store.
+
+The guest is never trusted to attest to its own isolation, completion, or evidence. The supervisor records lifecycle events and independently enforces limits. A control-plane or evidence-store outage must not cause a guest to gain additional privileges.
+
+Proposed lifecycle:
+
+| State | Required action | Fail-closed behavior |
+|---|---|---|
+| Requested | Authorize user, tenant, artifact hash and policy | Reject missing authorization or invalid artifact |
+| Provisioning | Create fresh guest from pinned image digest | Destroy partial guest if isolation checks fail |
+| Ready | Verify network, mounts, limits and credentials boundary | Do not launch unless every mandatory check passes |
+| Running | Invoke fixed launcher with structured arguments | Enforce external CPU, memory, process, disk and time limits |
+| Collecting | Stop guest and copy bounded output through supervisor | Reject oversized or malformed output |
+| Verifying | Hash outputs, bind manifest and compare run identity | Mark inconclusive if evidence is incomplete or inconsistent |
+| Destroyed | Remove guest, scratch storage and temporary credentials | Block further runs if cleanup cannot be confirmed |
+
+## 9. Abuse-case and independent-verification matrix
+
+| Abuse case | Required control | Independent test / observable evidence |
+|---|---|---|
+| Archive traversal or crafted paths | Validate paths before staging; no host path mapping | Malicious archive corpus; staging root remains unchanged |
+| Guest attempts network access | No guest network interface or egress route | DNS, TCP, UDP and metadata-service probes fail |
+| Guest attempts host/supervisor access | VM boundary, no host mounts or service credentials | Host-file and supervisor endpoint probes fail |
+| Resource exhaustion | External CPU, memory, process, disk, output and wall-clock quotas | Each quota triggers bounded termination and an audit event |
+| Cross-tenant read/write | Per-run scratch and tenant-scoped evidence authorization | Two-tenant isolation tests show zero cross-tenant access |
+| Evidence forgery or replay | Supervisor-owned manifest, unique nonce and signed output hashes | Altered output, old nonce and mismatched artifact hash are rejected |
+| Cleanup failure | Supervisor-owned teardown and cleanup verification | Injected teardown failure blocks subsequent runs and raises an alert |
+| Sensitive-data leakage | Secret redaction and restricted log fields | Canary secrets do not appear in ordinary logs or telemetry |
+
+## 10. Reproduction manifest contract
+
+Every future run should produce a supervisor-authored manifest containing:
+
+- schema version, investigation ID, run ID, tenant ID and one-time orchestrator nonce;
+- original artifact SHA-256 and staged artifact SHA-256;
+- immutable guest image digest, isolation backend and runtime/JVM identity;
+- fixed launcher identity, structured argument hash, allowlisted environment hash and stdin hash;
+- resource limits, timeout, start/end timestamps and termination reason;
+- stdout/stderr hashes, exit code, output byte counts and cleanup result;
+- supervisor signature and verification result.
+
+The manifest must bind the final input and execution configuration. A report must distinguish **execution accepted** from **test outcome passed**. A valid signature or intact manifest does not itself prove that a test passed or that a root cause is correct.
+
+## 11. Phase 1 design acceptance checklist
+
+- [x] Threat actors, assets and trust boundaries documented.
+- [x] Isolation alternatives and proposed direction documented.
+- [x] Network, filesystem, credential and resource controls enumerated.
+- [x] Fail-closed lifecycle and teardown states specified.
+- [x] Abuse cases mapped to independent tests.
+- [x] Reproduction manifest and evidence semantics specified.
+- [ ] Independent security review completed.
+- [ ] Backend isolation prototype and adversarial tests completed.
+- [ ] Security sign-off granted for any customer-artifact execution.
+
+Phase 1 remains a design deliverable. The unchecked items are release blockers, not permission to enable execution.
