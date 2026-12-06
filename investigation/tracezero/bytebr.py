@@ -11,6 +11,8 @@ from pathlib import Path, PurePosixPath
 from .jvm import parse_class
 
 MAGIC=b"BYTEBR/1\n"; MARK=b"\n--BYTEBR-BLOB--\n"; FOOT=b"TZBF"; FOOTER=24
+MAX_METADATA_BYTES=64*1024*1024
+MAX_RESTORED_BYTES=512*1024*1024
 
 def canonical(obj):
     return json.dumps(obj,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
@@ -32,14 +34,33 @@ def decode_bytebr(raw:bytes):
     if len(raw)<len(MAGIC)+len(MARK)+FOOTER or not raw.startswith(MAGIC):raise ValueError("invalid ByteBr signature or truncated file")
     if raw[-FOOTER:-FOOTER+4]!=FOOT:raise ValueError("invalid ByteBr footer")
     body_len,blob_off,ver=struct.unpack(">QQI",raw[-20:])
-    if ver!=1 or blob_off!=len(MAGIC)+body_len+len(MARK) or blob_off>len(raw)-FOOTER:raise ValueError("invalid ByteBr footer offsets/version")
+    if ver!=1 or body_len>MAX_METADATA_BYTES or blob_off!=len(MAGIC)+body_len+len(MARK) or blob_off>len(raw)-FOOTER:raise ValueError("invalid ByteBr footer offsets/version or metadata size")
     if raw[len(MAGIC)+body_len:blob_off]!=MARK:raise ValueError("missing blob marker")
     body=json.loads(raw[len(MAGIC):len(MAGIC)+body_len])
     if body.get("magic")!="BYTEBR":raise ValueError("JSON magic mismatch")
     expected=body.get("integrity",{}).get("content_hash"); h={k:v for k,v in body.items() if k!="volatile"}; h["integrity"]=dict(body.get("integrity",{})); h["integrity"]["content_hash"]=""
     if expected!=hashlib.sha256(canonical(h)).hexdigest():raise ValueError("content hash mismatch")
-    original=zlib.decompress(raw[blob_off:-FOOTER])
-    if hashlib.sha256(original).hexdigest()!=body["original"]["sha256"]:raise ValueError("original blob hash mismatch")
+    original_meta=body.get("original",{})
+    declared_size=original_meta.get("size")
+    if not isinstance(declared_size,int) or isinstance(declared_size,bool) or declared_size<0 or declared_size>MAX_RESTORED_BYTES:
+        raise ValueError("declared original size outside restore limit")
+    decompressor=zlib.decompressobj()
+    compressed=raw[blob_off:-FOOTER]
+    chunks=[]; total=0
+    while compressed:
+        chunk=decompressor.decompress(compressed,declared_size+1-total)
+        chunks.append(chunk); total+=len(chunk)
+        if total>declared_size:raise ValueError("decompressed data exceeds declared original size")
+        compressed=decompressor.unconsumed_tail
+        if compressed and total>=declared_size:
+            raise ValueError("decompressed data exceeds declared original size")
+    tail=decompressor.flush(declared_size+1-total)
+    chunks.append(tail); total+=len(tail)
+    if total>declared_size:raise ValueError("decompressed data exceeds declared original size")
+    if not decompressor.eof or decompressor.unused_data:raise ValueError("invalid or trailing compressed blob data")
+    original=b"".join(chunks)
+    if total!=declared_size:raise ValueError("restored size does not match declared original size")
+    if hashlib.sha256(original).hexdigest()!=original_meta.get("sha256"):raise ValueError("original blob hash mismatch")
     return body,original
 
 def atomic_write(path:Path,data:bytes,force=False):

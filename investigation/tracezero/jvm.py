@@ -68,7 +68,12 @@ def decode_bytecode(code:bytes):
         elif op==196:
             if pc>=len(code):raise ClassFormatError("truncated wide")
             sub=code[pc]; pc+=1
-            n=4 if sub==132 else 2
+            if sub==132:
+                n=4
+            elif sub in (21,22,23,24,25,54,55,56,57,58,169):
+                n=2
+            else:
+                raise ClassFormatError(f"invalid wide opcode {sub}")
             if pc+n>len(code):raise ClassFormatError("truncated wide operand")
             operand=list(code[pc:pc+n]); pc+=n
         else:
@@ -89,28 +94,52 @@ def parse_class(data:bytes,max_file:int=64*1024*1024,max_cp:int=65535)->dict:
         off=r.pos; tag=r.u1(); item={"tag":tag,"loc":{"offset":f"0x{off:x}"}}
         if tag==1:item["value"]=decode_mutf8(r.take(r.u2()))
         elif tag in (3,4):item["value"]=r.take(4).hex()
-        elif tag in (5,6):item["value"]=r.take(8).hex(); cp[i]=item; i+=1
+        elif tag in (5,6):
+            if i+1>=count:raise ClassFormatError("long/double constant missing reserved constant-pool slot")
+            item["value"]=r.take(8).hex(); cp[i]=item; i+=2; continue
         elif tag in (7,8,16,19,20):item["index"]=r.u2()
         elif tag in (9,10,11,12,17,18):item["a"],item["b"]=r.u2(),r.u2()
         elif tag==15:item["kind"],item["index"]=r.u1(),r.u2()
         else:raise ClassFormatError(f"unknown constant-pool tag {tag} at 0x{off:x}")
         cp[i]=item; i+=1
+    def cp_entry(idx, expected=None):
+        if not isinstance(idx,int) or idx<=0 or idx>=len(cp) or cp[idx] is None:
+            raise ClassFormatError(f"invalid constant-pool index {idx}")
+        item=cp[idx]
+        if expected is not None:
+            allowed=(expected,) if isinstance(expected,int) else expected
+            if item["tag"] not in allowed:
+                raise ClassFormatError(f"constant-pool index {idx} has tag {item['tag']}, expected {allowed}")
+        return item
     def utf(idx):
-        if idx<=0 or idx>=len(cp) or not cp[idx] or cp[idx]["tag"]!=1:raise ClassFormatError(f"invalid Utf8 index {idx}")
-        return cp[idx]["value"] if isinstance(cp[idx]["value"],str) else "<invalid-utf8>"
+        item=cp_entry(idx,1)
+        return item["value"] if isinstance(item["value"],str) else "<invalid-utf8>"
     def cls(idx):
-        if idx<=0 or idx>=len(cp) or not cp[idx] or cp[idx]["tag"]!=7:raise ClassFormatError(f"invalid Class index {idx}")
-        return utf(cp[idx]["index"])
+        item=cp_entry(idx,7)
+        return utf(item["index"])
     def resolve(idx):
-        if idx<=0 or idx>=len(cp) or not cp[idx]:raise ClassFormatError(f"invalid constant index {idx}")
-        e=cp[idx]; t=e["tag"]
+        e=cp_entry(idx); t=e["tag"]
         if t==7:return {"kind":"class","name":cls(idx)}
         if t in (9,10,11):
-            nt=cp[e["b"]]
-            if not nt or nt["tag"]!=12:raise ClassFormatError("invalid NameAndType")
+            nt=cp_entry(e["b"],12)
             return {"kind":"field" if t==9 else "method","owner":cls(e["a"]),"name":utf(nt["a"]),"desc":utf(nt["b"])}
         if t==8:return {"kind":"string","value":utf(e["index"])}
         return {"kind":"constant","tag":t,"value":e.get("value",e.get("index"))}
+    for item in cp:
+        if item is None:continue
+        tag=item["tag"]
+        if tag in (7,8,16,19,20):utf(item["index"])
+        elif tag in (9,10,11):
+            cls(item["a"]); nt=cp_entry(item["b"],12); utf(nt["a"]); utf(nt["b"])
+        elif tag==12:
+            utf(item["a"]); utf(item["b"])
+        elif tag==15:
+            kind=item["kind"]
+            if kind not in range(1,10):raise ClassFormatError(f"invalid method-handle reference kind {kind}")
+            expected=9 if kind<=4 else 11 if kind==9 else (10,11) if major>=52 else 10
+            cp_entry(item["index"],expected)
+        elif tag in (17,18):
+            nt=cp_entry(item["b"],12); utf(nt["a"]); utf(nt["b"])
     access,this_idx,super_idx=r.u2(),r.u2(),r.u2(); name=cls(this_idx); sup=cls(super_idx) if super_idx else None
     interfaces=[cls(r.u2()) for _ in range(r.u2())]
     def attrs():
@@ -118,23 +147,38 @@ def parse_class(data:bytes,max_file:int=64*1024*1024,max_cp:int=65535)->dict:
         for _ in range(r.u2()):
             off=r.pos; name0=utf(r.u2()); n=r.u4(); raw=r.take(n); a={"name":name0,"loc":{"offset":f"0x{off:x}","length":6+n}}
             if name0=="Code":
-                ar=Reader(raw); ms,ml,cl=ar.u2(),ar.u2(),ar.u4(); code_off=off+14; code=ar.take(cl); ins=decode_bytecode(code)
+                ar=Reader(raw); ms,ml,cl=ar.u2(),ar.u2(),ar.u4()
+                if cl==0 or cl>65535:raise ClassFormatError("Code attribute code_length outside JVM limits")
+                code_off=off+14; code=ar.take(cl); ins=decode_bytecode(code)
                 for x in ins:
                     if x["op"] in ("ldc","ldc_w","ldc2_w","getstatic","putstatic","getfield","putfield","invokevirtual","invokespecial","invokestatic","invokeinterface","invokedynamic","new","anewarray","checkcast","instanceof","multianewarray"):
                         ix=(x["operand"][0]<<8|x["operand"][1]) if len(x["operand"])>1 else x["operand"][0]; x["operand"]=resolve(ix)
                     x["loc"]={"offset":f"0x{code_off+x['off']:x}","length":x["length"]}
                 a.update(max_stack=ms,max_locals=ml,code_length=cl,instructions=ins)
-                exn=ar.u2(); a["exception_table"]=[{"start":ar.u2(),"end":ar.u2(),"handler":ar.u2(),"catch_type":ar.u2()} for __ in range(exn)]
+                exn=ar.u2(); a["exception_table"]=[]
+                for __ in range(exn):
+                    start,end,handler,catch_type=ar.u2(),ar.u2(),ar.u2(),ar.u2()
+                    if start>=end or end>cl or handler>=cl:
+                        raise ClassFormatError("invalid Code exception-table range")
+                    if catch_type:cls(catch_type)
+                    a["exception_table"].append({"start":start,"end":end,"handler":handler,"catch_type":catch_type})
                 nested=[]
                 for __ in range(ar.u2()):
                     ni,nl=ar.u2(),ar.u4(); nr=ar.take(nl); nn=utf(ni); item={"name":nn,"length":nl}
                     if nn=="LineNumberTable":
-                        z=Reader(nr); item["lines"]=[{"start_pc":z.u2(),"line":z.u2()} for ___ in range(z.u2())]
+                        z=Reader(nr); line_count=z.u2(); item["lines"]=[]
+                        for ___ in range(line_count):
+                            start_pc,line=z.u2(),z.u2()
+                            if start_pc>=cl:raise ClassFormatError("LineNumberTable start_pc outside Code")
+                            item["lines"].append({"start_pc":start_pc,"line":line})
+                        if z.pos!=len(nr):raise ClassFormatError("unaccounted LineNumberTable bytes")
                     else:item["raw_hex"]=nr.hex()
                     nested.append(item)
+                if ar.pos!=len(raw):raise ClassFormatError("unaccounted Code attribute bytes")
                 a["attributes"]=nested
-            elif name0=="Exceptions" and n>=2:
+            elif name0=="Exceptions":
                 z=Reader(raw); a["exceptions"]=[cls(z.u2()) for __ in range(z.u2())]
+                if z.pos!=len(raw):raise ClassFormatError("unaccounted Exceptions attribute bytes")
             else:a["raw_hex"]=raw.hex()
             out.append(a)
         return out

@@ -11,10 +11,37 @@ static const uint8_t hello[]={
 };
 int main(int argc,char **argv){
  TzJvmClass c;uint8_t bad[sizeof(hello)];assert(tz_jvm_parse_class(hello,sizeof(hello),&c)==TZ_JVM_OK);
+ {
+  static const uint8_t method_type_class[]={
+   0xca,0xfe,0xba,0xbe,0,0,0,50,0,5,
+   7,0,2,1,0,1,'C',16,0,4,1,0,3,'(',')','V',
+   0,0x21,0,1,0,0,0,0,0,0,0,0,0,0
+  };
+  TzJvmClass versioned;
+  assert(tz_jvm_parse_class(method_type_class,sizeof(method_type_class),&versioned)==TZ_JVM_E_CONSTANT_REF);
+  { uint8_t supported[sizeof(method_type_class)];memcpy(supported,method_type_class,sizeof(supported));
+    supported[7]=51;
+    assert(tz_jvm_parse_class(supported,sizeof(supported),&versioned)==TZ_JVM_OK);
+    tz_jvm_class_free(&versioned);
+    supported[24]='V';supported[25]=')';
+    assert(tz_jvm_parse_class(supported,sizeof(supported),&versioned)==TZ_JVM_E_CONSTANT_REF);
+  }
+ }
  assert(c.major_version==52u&&c.constant_pool_count==5u&&c.this_class==1u&&c.super_class==3u);
  assert(c.bytes_consumed==sizeof(hello));tz_jvm_class_free(&c);
  memcpy(bad,hello,sizeof(hello));bad[0]=0;assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_MAGIC);
+ memcpy(bad,hello,sizeof(hello));bad[11]=0;bad[12]=5;
+ assert(tz_jvm_parse_class(bad,sizeof(bad),&c)!=TZ_JVM_OK);
+ memcpy(bad,hello,sizeof(hello));bad[11]=0;bad[12]=1;
+ assert(tz_jvm_parse_class(bad,sizeof(bad),&c)!=TZ_JVM_OK);
  assert(tz_jvm_parse_class(hello,sizeof(hello)-1u,&c)!=TZ_JVM_OK);
+ memcpy(bad,hello,sizeof(hello));bad[5]=1;
+ assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_VERSION);
+ memcpy(bad,hello,sizeof(hello));bad[6]=0;bad[7]=45;bad[5]=3;
+ assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_OK);tz_jvm_class_free(&c);
+ bad[5]=4;assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_VERSION);
+ memcpy(bad,hello,sizeof(hello));bad[6]=0;bad[7]=56;bad[4]=0xff;bad[5]=0xff;
+ assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_OK);tz_jvm_class_free(&c);
  {
   static const uint8_t code_attr[]={0,1,0,1,0,0,0,1,0xb1,0,0,0,0};
   static const uint8_t code_name[]={'C','o','d','e'};

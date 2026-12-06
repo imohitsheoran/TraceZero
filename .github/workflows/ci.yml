@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download source snapshot
-        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/main" | tar -xz --strip-components=1
+        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" | tar -xz --strip-components=1
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - uses: actions/setup-java@v4
@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download source snapshot
-        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/main" | tar -xz --strip-components=1
+        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" | tar -xz --strip-components=1
       - run: cmake -S parser/core -B build -DTZ_ENABLE_SANITIZERS=ON
       - run: cmake --build build --parallel
       - run: ctest --test-dir build --output-on-failure
@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download source snapshot
-        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/main" | tar -xz --strip-components=1
+        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" | tar -xz --strip-components=1
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '21'}
       - run: sh ./corpus/build.sh
@@ -49,7 +49,7 @@ jobs:
     steps:
       - name: Download source snapshot
         working-directory: .
-        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/main" | tar -xz --strip-components=1
+        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" | tar -xz --strip-components=1
       - uses: pnpm/action-setup@v4
         with: {version: 9.15.0}
       - uses: actions/setup-node@v4
@@ -63,7 +63,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Download source snapshot
-        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/main" | tar -xz --strip-components=1
+        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" | tar -xz --strip-components=1
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - uses: actions/setup-java@v4
@@ -84,7 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download source snapshot
-        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/main" | tar -xz --strip-components=1
+        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" | tar -xz --strip-components=1
       - name: Install pinned Gitleaks
         run: |
           curl --fail --location "https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz" | tar -xz gitleaks
@@ -113,6 +113,14 @@ jobs:
         run: ./build-fuzz/reader_fuzz -max_total_time=30 -max_len=65536 -rss_limit_mb=1024 -artifact_prefix=artifacts/crashes/reader/crash- artifacts/reader
       - name: Modified UTF-8 fuzz smoke (30 seconds)
         run: ./build-fuzz/mutf8_fuzz -max_total_time=30 -max_len=65536 -rss_limit_mb=1024 -artifact_prefix=artifacts/crashes/mutf8/crash- artifacts/mutf8
+      - name: Build JVM class parser fuzz target
+        run: |
+          CC=clang cmake -S parser/jvm -B build-jvm-fuzz -DTZ_ENABLE_SANITIZERS=ON
+          cmake --build build-jvm-fuzz --target jvm_class_fuzz --parallel
+          mkdir -p artifacts/jvm artifacts/crashes/jvm
+          javac -g -parameters -d artifacts/jvm corpus/hello/Hello.java
+      - name: JVM class parser fuzz smoke (30 seconds)
+        run: ./build-jvm-fuzz/jvm_class_fuzz -max_total_time=30 -max_len=65536 -rss_limit_mb=1024 -artifact_prefix=artifacts/crashes/jvm/crash- artifacts/jvm
       - uses: actions/upload-artifact@v4
         if: always()
         with:
