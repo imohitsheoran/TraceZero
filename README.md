@@ -57,6 +57,10 @@ pnpm build
 pnpm lint
 ```
 
+## Static deployment
+
+The browser-first frontend is configured for Vercel static hosting. Set the Vercel project root to `frontend`; deployment settings and production safety checks are documented in [`docs/deployment/vercel.md`](docs/deployment/vercel.md). Deploy only the static frontend for Phase 1—do not deploy the optional API/database/Redis stack as a customer-data service.
+
 ## Optional local API reference
 
 `docker compose up --build` starts local containers only. It does not provision or require a paid cloud server. The default browser workflow does not depend on this stack.
