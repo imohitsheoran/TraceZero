@@ -3,6 +3,9 @@
 #include "tz_mutf8.h"
 #include <stdlib.h>
 #include <string.h>
+enum { ATTR_CONTEXT_CLASS=0, ATTR_CONTEXT_FIELD=1,
+       ATTR_CONTEXT_METHOD=2, ATTR_CONTEXT_CODE=3,
+       ATTR_CONTEXT_RECORD_COMPONENT=4 };
 
 static int cp_index_ok(const TzJvmClass *c,uint16_t i,uint8_t tag) {
  return i>0u && i<c->constant_pool_count && c->constant_pool[i].tag!=0u &&
@@ -362,6 +365,8 @@ int tz_jvm_validate_annotation_attribute(const TzJvmClass *c,const TzJvmAttribut
  return !r.err&&r.pos==r.len;
 }
 static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a);
+static int attribute_context_allowed(const TzJvmClass *c,
+                                     const TzJvmAttribute *a,int context);
 static int validate_record_attribute(const TzJvmClass *c,const TzJvmAttribute *a) {
  Reader r=rd_init(c->source+a->data_offset,a->length);uint16_t count,i,j;
  count=rd_u16be(&r);
@@ -603,9 +608,6 @@ static int constant_value_matches_field(const TzJvmClass *c,const TzJvmMember *m
         memcmp(descriptor->bytes,"Ljava/lang/String;",18u)==0&&
         c->constant_pool[index].tag==8u;
 }
-enum { ATTR_CONTEXT_CLASS=0, ATTR_CONTEXT_FIELD=1,
-       ATTR_CONTEXT_METHOD=2, ATTR_CONTEXT_CODE=3,
-       ATTR_CONTEXT_RECORD_COMPONENT=4 };
 static int attribute_context_allowed(const TzJvmClass *c,
                                      const TzJvmAttribute *a,int context) {
  static const char *const field_only[]={"ConstantValue"};
