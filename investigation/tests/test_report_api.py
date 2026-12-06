@@ -158,3 +158,26 @@ def test_report_endpoint_rejects_oversized_json_body():
         headers={"content-type": "application/json"},
     )
     assert response.status_code == 413
+
+
+def test_api_responses_include_default_deny_security_headers():
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["cross-origin-resource-policy"] == "same-origin"
+    assert "default-src 'none'" in response.headers["content-security-policy"]
+
+
+def test_report_html_keeps_its_narrow_inline_style_policy():
+    response = client.post("/v1/reports/html", json={
+        "investigation": {"id": "api-csp", "summary": "CSP regression"},
+        "evidence": [],
+    })
+    assert response.status_code == 200
+    policy = response.headers["content-security-policy"]
+    assert "style-src 'unsafe-inline'" in policy
+    assert "frame-ancestors 'none'" in policy
+    assert response.headers["x-content-type-options"] == "nosniff"
