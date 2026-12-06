@@ -205,6 +205,19 @@ int main(int argc,char **argv){
   assert(tz_jvm_validate_attribute(&cf,&a)==0);
  }
  {
+  static const uint8_t resolution_name[]="ModuleResolution";
+  uint8_t resolution_good[]={0,1},resolution_bad[]={0,16};
+  TzJvmCpEntry cp[2];TzJvmClass cf;TzJvmAttribute a;
+  memset(cp,0,sizeof(cp));memset(&cf,0,sizeof(cf));memset(&a,0,sizeof(a));
+  cp[1].tag=1;cp[1].bytes=resolution_name;cp[1].length=(uint16_t)(sizeof(resolution_name)-1u);
+  cf.constant_pool=cp;cf.constant_pool_count=2;cf.major_version=53;
+  cf.source=resolution_good;cf.source_length=sizeof(resolution_good);
+  a.name_index=1;a.length=sizeof(resolution_good);
+  assert(tz_jvm_validate_attribute(&cf,&a)==1);
+  cf.source=resolution_bad;cf.source_length=sizeof(resolution_bad);a.length=sizeof(resolution_bad);
+  assert(tz_jvm_validate_attribute(&cf,&a)==0);
+ }
+ {
   static const uint8_t bootstrap_name[]="BootstrapMethods";
   uint8_t bootstrap_good[]={0,1,0,1,0,0};
   uint8_t bootstrap_bad[]={0,1,0,0,0,1};
