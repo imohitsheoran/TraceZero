@@ -12,6 +12,7 @@ from .jvm import parse_class
 
 MAGIC=b"BYTEBR/1\n"; MARK=b"\n--BYTEBR-BLOB--\n"; FOOT=b"TZBF"; FOOTER=24
 MAX_METADATA_BYTES=64*1024*1024
+MAX_ARCHIVE_BYTES=512*1024*1024
 MAX_RESTORED_BYTES=512*1024*1024
 
 def canonical(obj):
@@ -75,9 +76,16 @@ def atomic_write(path:Path,data:bytes,force=False):
         if os.path.exists(tmp):os.unlink(tmp)
 
 def parse_path(src:Path,out:Path,force=False):
+    if src.suffix.lower() not in (".class", ".jar"):
+        raise ValueError("supported inputs are .class and .jar")
+    try:
+        source_size = src.stat().st_size
+    except OSError as exc:
+        raise ValueError(f"cannot stat input: {exc}") from exc
+    if source_size > MAX_ARCHIVE_BYTES:
+        raise ValueError("input file exceeds compressed/source size limit")
     if src.suffix.lower()==".class":
         atomic_write(out/(src.stem+".ByteBr"),make_bytebr(src.read_bytes(),src.name),force);return
-    if src.suffix.lower()!=".jar":raise ValueError("supported inputs are .class and .jar")
     total=0;entries=[];count=0
     with zipfile.ZipFile(src) as z:
         for info in z.infolist():
