@@ -3,7 +3,7 @@ let modulePromise;
 async function getModule() {
   if (!modulePromise) {
     importScripts('/wasm/tzjvm.js');
-    modulePromise = self.createTzJvmModule();
+    modulePromise = self.createTzJvmModule({ locateFile: (path) => `/wasm/${path}` });
   }
   return modulePromise;
 }
