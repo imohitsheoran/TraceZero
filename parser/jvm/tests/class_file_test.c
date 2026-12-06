@@ -15,7 +15,7 @@ int main(int argc,char **argv){
   static const uint8_t method_type_class[]={
    0xca,0xfe,0xba,0xbe,0,0,0,50,0,5,
    7,0,2,1,0,1,'C',16,0,4,1,0,3,'(',')','V',
-   0,0x21,0,1,0,0,0,0,0,0,0,0
+   0,0x21,0,1,0,0,0,0,0,0,0,0,0,0
   };
   TzJvmClass versioned;
   assert(tz_jvm_parse_class(method_type_class,sizeof(method_type_class),&versioned)==TZ_JVM_E_CONSTANT_REF);
