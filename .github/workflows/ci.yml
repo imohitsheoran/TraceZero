@@ -117,7 +117,7 @@ jobs:
         run: |
           CC=clang cmake -S parser/jvm -B build-jvm-fuzz -DTZ_ENABLE_SANITIZERS=ON
           cmake --build build-jvm-fuzz --target jvm_class_fuzz --parallel
-          mkdir -p artifacts/jvm
+          mkdir -p artifacts/jvm artifacts/crashes/jvm
           javac -g -parameters -d artifacts/jvm corpus/hello/Hello.java
       - name: JVM class parser fuzz smoke (30 seconds)
         run: ./build-jvm-fuzz/jvm_class_fuzz -max_total_time=30 -max_len=65536 -rss_limit_mb=1024 -artifact_prefix=artifacts/crashes/jvm/crash- artifacts/jvm
