@@ -73,10 +73,10 @@ size_t tz_jvm_inspect_json(const uint8_t *data, size_t length,
     ok = ok && tz_json_u32_number(&writer, cf.minor_version);
     ok = ok && tz_json_key(&writer, "status");
     ok = ok && tz_json_string(&writer, "parsed", 6u);
-    ok = ok && tz_json_key(&writer, "this_class");
-    ok = ok && tz_json_u32_number(&writer, cf.this_class);
     ok = ok && tz_json_key(&writer, "super_class");
     ok = ok && tz_json_u32_number(&writer, cf.super_class);
+    ok = ok && tz_json_key(&writer, "this_class");
+    ok = ok && tz_json_u32_number(&writer, cf.this_class);
     ok = ok && tz_json_end_object(&writer) && tz_json_finish(&writer);
     tz_jvm_class_free(&cf);
     return ok ? buffer.length : 0u;
