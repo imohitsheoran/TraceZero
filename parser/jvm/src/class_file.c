@@ -549,11 +549,17 @@ static int sig_type_parameters(SigParser *s) {
  if(s->pos>=s->n||s->p[s->pos]!='<')return 1;
  s->pos++;
  while(s->pos<s->n&&s->p[s->pos]!='>') {
+  int have_bound=0;
   if(!sig_ident(s)||s->pos>=s->n||s->p[s->pos++]!=':')return 0;
-  if(s->pos<s->n&&s->p[s->pos]!=':')if(!sig_reference(s))return 0;
+  if(s->pos<s->n&&s->p[s->pos]!=':') {
+   if(!sig_reference(s))return 0;
+   have_bound=1;
+  }
   while(s->pos<s->n&&s->p[s->pos]==':') {
    s->pos++;if(!sig_reference(s))return 0;
+   have_bound=1;
   }
+  if(!have_bound)return 0;
   count++;
  }
  return count>0u&&s->pos<s->n&&s->p[s->pos++]=='>';
