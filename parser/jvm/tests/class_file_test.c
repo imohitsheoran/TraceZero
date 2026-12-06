@@ -231,6 +231,11 @@ int main(int argc,char **argv){
   assert(tz_jvm_validate_attribute(&cf,&a)==1);
   cf.source=bootstrap_bad;cf.source_length=sizeof(bootstrap_bad);a.length=sizeof(bootstrap_bad);
   assert(tz_jvm_validate_attribute(&cf,&a)==0);
+  {
+   uint8_t bad_argument[]={0,1,0,1,0,1,0,2};
+   cf.source=bad_argument;cf.source_length=sizeof(bad_argument);a.length=sizeof(bad_argument);
+   assert(tz_jvm_validate_attribute(&cf,&a)==0); /* Utf8 is not loadable bootstrap data. */
+  }
  }
  {
   TzJvmCpEntry cp[7];TzJvmClass fake;TzJvmCodeView invoke_view;
