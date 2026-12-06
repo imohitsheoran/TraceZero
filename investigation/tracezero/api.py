@@ -12,8 +12,10 @@ import stat
 import zipfile
 import zlib
 from pathlib import PurePosixPath
+from .security import SecurityHeadersMiddleware
 
 app=FastAPI(title="TraceZero API",version="0.2.0")
+app.add_middleware(SecurityHeadersMiddleware)
 MAX_REPORT_REQUEST_BYTES = 16 * 1024 * 1024
 
 @app.get("/health")
