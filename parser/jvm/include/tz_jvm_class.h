@@ -30,6 +30,7 @@ typedef struct {
  size_t error_offset; uint16_t error_member_index; uint8_t error_stage; size_t error_code_start; uint32_t error_code_pc; uint32_t error_detail;
 } TzJvmClass;
 TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out);
+size_t tz_jvm_inspect_json(const uint8_t *data,size_t length,char *output,size_t capacity);
 int tz_jvm_validate_descriptor(const uint8_t *descriptor,size_t length,int is_method);
 int tz_jvm_cp_utf8_decode(const TzJvmClass *cf,uint16_t index,char *out,size_t capacity,size_t *out_length,int *is_hex);
 TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribute *attribute,TzJvmCodeView *out);
