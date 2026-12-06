@@ -5,6 +5,7 @@ import json
 import os
 import struct
 import tempfile
+import unicodedata
 import zlib
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -12,6 +13,7 @@ from .jvm import parse_class
 
 MAGIC=b"BYTEBR/1\n"; MARK=b"\n--BYTEBR-BLOB--\n"; FOOT=b"TZBF"; FOOTER=24
 MAX_METADATA_BYTES=64*1024*1024
+MAX_ARCHIVE_BYTES=512*1024*1024
 MAX_RESTORED_BYTES=512*1024*1024
 
 def canonical(obj):
@@ -75,38 +77,140 @@ def atomic_write(path:Path,data:bytes,force=False):
         if os.path.exists(tmp):os.unlink(tmp)
 
 def parse_path(src:Path,out:Path,force=False):
+    if src.suffix.lower() not in (".class", ".jar"):
+        raise ValueError("supported inputs are .class and .jar")
+    try:
+        source_size = src.stat().st_size
+    except OSError as exc:
+        raise ValueError(f"cannot stat input: {exc}") from exc
+    if source_size > MAX_ARCHIVE_BYTES:
+        raise ValueError("input file exceeds compressed/source size limit")
     if src.suffix.lower()==".class":
-        atomic_write(out/(src.stem+".ByteBr"),make_bytebr(src.read_bytes(),src.name),force);return
-    if src.suffix.lower()!=".jar":raise ValueError("supported inputs are .class and .jar")
-    total=0;entries=[];count=0
-    with zipfile.ZipFile(src) as z:
-        for info in z.infolist():
-            count+=1
-            if count>10000:raise ValueError("jar entry-count limit exceeded")
-            p=PurePosixPath(info.filename)
-            if p.is_absolute() or ".." in p.parts or "\\" in info.filename or (p.parts and ":" in p.parts[0]):raise ValueError("unsafe ZIP path")
-            total+=info.file_size
-            if total>512*1024*1024:raise ValueError("jar uncompressed-size limit exceeded")
-            if info.file_size>64*1024*1024 or (info.file_size and not info.compress_size):raise ValueError("jar entry size/compression limit exceeded")
-            if info.compress_size and info.file_size/info.compress_size>200:raise ValueError("zip-bomb ratio limit exceeded")
-            if info.is_dir():continue
-            payload=z.read(info)
-            if len(payload)>64*1024*1024:raise ValueError("actual jar entry size limit exceeded")
-            if info.filename.endswith(".class"):
-                atomic_write((out/PurePosixPath(info.filename)).with_suffix(".ByteBr"),make_bytebr(payload,Path(info.filename).name),force)
-                entries.append({"path":info.filename,"kind":"class","sha256":hashlib.sha256(payload).hexdigest()})
-            else:entries.append({"path":info.filename,"kind":"resource","sha256":hashlib.sha256(payload).hexdigest()})
-    atomic_write(out/"index.ByteBr",canonical({"magic":"BYTEBR-JAR-INDEX","entries":entries}),force)
-    atomic_write(out/"archive.ByteBr",make_archive_bytebr(src.read_bytes(),src.name,entries),force)
+        atomic_write(out/(src.stem+".ByteBr"),make_bytebr(src.read_bytes(),src.name),force)
+        return
+
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".tz-stage-", dir=out.parent) as temporary:
+        stage=Path(temporary)/"payload"
+        stage.mkdir()
+        total=0;entries=[];count=0;seen_paths=set();seen_files=set()
+        with zipfile.ZipFile(src) as z:
+            for info in z.infolist():
+                count+=1
+                if count>10000:raise ValueError("jar entry-count limit exceeded")
+                raw_name=info.filename
+                if not raw_name or "\\x00" in raw_name or "\\\\" in raw_name:
+                    raise ValueError("unsafe ZIP path")
+                normalized=raw_name[:-1] if info.is_dir() and raw_name.endswith("/") else raw_name
+                parts=normalized.split("/")
+                p=PurePosixPath(raw_name)
+                if (p.is_absolute() or not parts or any(part in ("", ".", "..") for part in parts)
+                        or (parts and ":" in parts[0])):
+                    raise ValueError("unsafe ZIP path")
+                path_key="/".join(unicodedata.normalize("NFC", part).casefold() for part in parts)
+                if path_key in seen_paths:
+                    raise ValueError("duplicate or case-colliding ZIP path")
+                ancestors=("/".join(parts[:index]) for index in range(1,len(parts)))
+                if any(unicodedata.normalize("NFC", parent).casefold() in seen_files for parent in ancestors):
+                    raise ValueError("ZIP path conflicts with an existing file")
+                if not info.is_dir() and any(existing.startswith(path_key + "/") for existing in seen_paths):
+                    raise ValueError("ZIP file path conflicts with an existing directory")
+                seen_paths.add(path_key)
+                if not info.is_dir():
+                    seen_files.add(path_key)
+                mode=(info.external_attr >> 16) & 0xFFFF
+                file_type=mode & 0o170000
+                if file_type not in (0, 0o040000, 0o100000):
+                    raise ValueError("unsupported special file in ZIP archive")
+                if info.flag_bits & 0x1:
+                    raise ValueError("encrypted ZIP entries are not supported")
+                total+=info.file_size
+                if total>512*1024*1024:raise ValueError("jar uncompressed-size limit exceeded")
+                if info.file_size>64*1024*1024 or (info.file_size and not info.compress_size):raise ValueError("jar entry size/compression limit exceeded")
+                if info.compress_size and info.file_size/info.compress_size>200:raise ValueError("zip-bomb ratio limit exceeded")
+                if info.is_dir():continue
+                payload=z.read(info)
+                if len(payload)!=info.file_size:
+                    raise ValueError("ZIP entry size does not match its central-directory metadata")
+                if len(payload)>64*1024*1024:raise ValueError("actual jar entry size limit exceeded")
+                if info.filename.endswith(".class"):
+                    target=(stage/PurePosixPath(info.filename)).with_suffix(".ByteBr")
+                    atomic_write(target,make_bytebr(payload,Path(info.filename).name))
+                    entries.append({"path":info.filename,"kind":"class","sha256":hashlib.sha256(payload).hexdigest()})
+                else:
+                    entries.append({"path":info.filename,"kind":"resource","sha256":hashlib.sha256(payload).hexdigest()})
+        atomic_write(stage/"index.ByteBr",canonical({"magic":"BYTEBR-JAR-INDEX","entries":entries}))
+        atomic_write(stage/"archive.ByteBr",make_archive_bytebr(src.read_bytes(),src.name,entries))
+
+        staged_files=sorted(path for path in stage.rglob("*") if path.is_file())
+        destinations=[(path,path.relative_to(stage),out/path.relative_to(stage)) for path in staged_files]
+        if not force:
+            conflicts=[str(destination) for _,_,destination in destinations if destination.exists()]
+            if conflicts:
+                raise FileExistsError(f"refusing to overwrite {conflicts[0]}; use --force")
+
+        backup=Path(temporary)/"backup"
+        backup.mkdir()
+        published=[];backed_up=[]
+        try:
+            for _,relative,destination in destinations:
+                destination.parent.mkdir(parents=True,exist_ok=True)
+                if destination.exists():
+                    if not force:
+                        raise FileExistsError(f"refusing to overwrite {destination}; use --force")
+                    saved=backup/relative
+                    saved.parent.mkdir(parents=True,exist_ok=True)
+                    os.replace(destination,saved)
+                    backed_up.append((saved,destination))
+            for staged,_,destination in destinations:
+                if force:
+                    os.replace(staged,destination)
+                else:
+                    os.link(staged,destination)
+                published.append(destination)
+        except Exception:
+            for destination in reversed(published):
+                try: destination.unlink()
+                except FileNotFoundError: pass
+            for saved,destination in reversed(backed_up):
+                destination.parent.mkdir(parents=True,exist_ok=True)
+                os.replace(saved,destination)
+            raise
 
 def parse_main():
     p=argparse.ArgumentParser();p.add_argument("input",type=Path);p.add_argument("-o","--output",type=Path,required=True);p.add_argument("--force",action="store_true");a=p.parse_args()
     try:parse_path(a.input,a.output,a.force);print(json.dumps({"ok":True,"output":str(a.output)}))
     except Exception as e:print(json.dumps({"ok":False,"error":str(e)}));raise SystemExit(2)
+def _safe_restore_filename(original_meta: dict) -> str:
+    """Return a single safe filename; ByteBr metadata is untrusted input."""
+    if not isinstance(original_meta, dict):
+        raise ValueError("invalid original-file metadata")
+    filename = original_meta.get("file_name")
+    if filename is None:
+        name = original_meta.get("name")
+        extension = original_meta.get("binaryExtension")
+        if not isinstance(name, str) or not isinstance(extension, str):
+            raise ValueError("invalid original filename metadata")
+        filename = name + extension
+    if (not isinstance(filename, str) or not filename or filename in (".", "..")
+            or "\x00" in filename or "/" in filename or "\\" in filename
+            or ":" in filename or Path(filename).name != filename):
+        raise ValueError("unsafe original filename in ByteBr metadata")
+    return filename
+
+
+def restore_path(src: Path, out: Path, force=False) -> Path:
+    body, data = decode_bytebr(src.read_bytes())
+    filename = _safe_restore_filename(body.get("original"))
+    destination = out / filename
+    atomic_write(destination, data, force)
+    return destination
+
+
 def restore_main():
     p=argparse.ArgumentParser();p.add_argument("input",type=Path);p.add_argument("-o","--output",type=Path,required=True);p.add_argument("--force",action="store_true");a=p.parse_args()
     try:
-        body,data=decode_bytebr(a.input.read_bytes());name=body["original"]["name"]+body["original"]["binaryExtension"];atomic_write(a.output/name,data,a.force);print(json.dumps({"ok":True,"output":str(a.output/name)}))
+        destination=restore_path(a.input,a.output,a.force);print(json.dumps({"ok":True,"output":str(destination)}))
     except Exception as e:print(json.dumps({"ok":False,"error":str(e)}));raise SystemExit(1)
 def verify_main():
     p=argparse.ArgumentParser();p.add_argument("input",type=Path);p.add_argument("original",nargs="?",type=Path);a=p.parse_args()

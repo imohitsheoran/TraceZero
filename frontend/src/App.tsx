@@ -4,7 +4,7 @@ import { downloadEvidence, listInvestigations, saveInvestigation, sha256 } from 
 const MAX_BYTES = 64 * 1024 * 1024;
 type EvidenceReport = {
   id: string; artifactName: string; artifactSha256: string; createdAt: string;
-  artifactKind: string; status: string; evidence: Array<{ id: string; kind: string; claim: string; source: string; verified: boolean; provenance: { artifact_sha256: string; offset: string } }>;
+  artifactKind: string; status: string; rawPreview?: string; evidence: Array<{ id: string; kind: string; claim: string; source: string; verified: boolean; provenance: { artifact_sha256: string; offset: string } }>;
 };
 const API_BASE = (import.meta as ImportMeta & { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL ?? '';
 
@@ -17,6 +17,7 @@ export default function App() {
   const [active, setActive] = useState('overview');
   const [query, setQuery] = useState('');
   const [dragging, setDragging] = useState(false);
+  const [viewerTab, setViewerTab] = useState<'summary' | 'facts' | 'hex' | 'provenance' | 'activity'>('summary');
 
   useEffect(() => {
     let active = true;
@@ -39,7 +40,15 @@ export default function App() {
     setBusy(true); setError(''); setReport(null);
     try {
       if (file.size > MAX_BYTES) throw new Error('64 MiB artifact limit exceeded.');
-      const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+      const previewBytes = new Uint8Array(await file.slice(0, 256).arrayBuffer());
+      const header = previewBytes.slice(0, 16);
+      const rawPreview = Array.from({ length: Math.ceil(previewBytes.length / 16) }, (_, row) => {
+        const start = row * 16;
+        const bytes = Array.from(previewBytes.slice(start, start + 16));
+        const hex = bytes.map(value => value.toString(16).padStart(2, '0')).join(' ').padEnd(47, ' ');
+        const ascii = bytes.map(value => value >= 32 && value <= 126 ? String.fromCharCode(value) : '.').join('');
+        return start.toString(16).padStart(8, '0') + '  ' + hex + '  ' + ascii;
+      }).join('\n');
       const prefix = new TextDecoder().decode(header.slice(0, 9));
       const extension = file.name.toLowerCase().split('.').pop() ?? '';
       const artifactKind = prefix === 'BYTEBR/1\n' ? 'ByteBr package'
@@ -53,8 +62,12 @@ export default function App() {
         claim: `Leading bytes match the ${artifactKind} signature`, source: 'browser-header-check',
         verified: false, provenance: { artifact_sha256: digest, offset: '0x0' }
       }];
-      let status = 'Header check only';
-      if (API_BASE && ['Java class file', 'ZIP / JAR archive', 'JVM diagnostic artifact', 'ByteBr package'].includes(artifactKind)) {
+      const supportedArtifact = ['Java class file', 'ZIP / JAR archive', 'JVM diagnostic artifact', 'ByteBr package'].includes(artifactKind);
+      if (supportedArtifact && !API_BASE) {
+        throw new Error('Full parser is not available in this deployment. No analysis was performed and no header-only result was saved. Configure the local parser runtime before retrying.');
+      }
+      let status = 'Header signature observed; structural parsing not requested';
+      if (API_BASE && supportedArtifact) {
         const body = new FormData(); body.append('file', file);
         const endpoint = artifactKind === 'Java class file' ? '/v1/inspect/class' : artifactKind === 'ZIP / JAR archive' ? '/v1/inspect/jar' : artifactKind === 'ByteBr package' ? '/v1/bytebr/verify' : '/v1/inspect/stacktrace';
         const response = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', body, credentials: 'include' });
@@ -117,10 +130,10 @@ export default function App() {
         status = 'Parser response received';
       }
       const next: EvidenceReport = { id: digest, artifactName: file.name, artifactSha256: digest,
-        createdAt: new Date().toISOString(), artifactKind, status, evidence: facts };
+        createdAt: new Date().toISOString(), artifactKind, status, rawPreview, evidence: facts };
       await saveInvestigation(next);
       setHistory(previous => [next, ...previous.filter(item => item.id !== next.id)]);
-      setReport(next); setActive('evidence');
+      setReport(next); setViewerTab('summary'); setQuery(''); setActive('evidence');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Inspection failed.');
     } finally { setBusy(false); }
@@ -188,12 +201,12 @@ export default function App() {
     <main className="main-panel">
       <header className="topbar"><div><span className="breadcrumb">Workspace</span><span className="crumb-sep">/</span><b>{active === 'overview' ? 'Overview' : active === 'upload' ? 'New investigation' : 'Evidence viewer'}</b></div><span className="mode-pill">● {API_BASE ? 'API CONNECTED' : 'LOCAL MODE'}</span></header>
       <div className="page-content">
-        {active === 'overview' && <><div className="page-heading"><div><span className="eyebrow">INVESTIGATION WORKSPACE</span><h1>Software, under investigation.</h1><p>Inspect artifacts, preserve evidence, and keep every conclusion traceable.</p></div><button className="primary" onClick={() => setActive('upload')}>＋ New investigation</button></div>
-          <div className="metric-grid"><article className="metric"><span>WORKSPACE STATUS</span><b>Ready</b><small>Browser storage available</small></article><article className="metric"><span>LATEST ARTIFACT</span><b>{report?.artifactName ?? history[0]?.artifactName ?? '—'}</b><small>{report?.artifactKind ?? history[0]?.artifactKind ?? 'No artifact inspected yet'}</small></article><article className="metric"><span>EVIDENCE RECORDS</span><b>{report?.evidence.length ?? 0}</b><small>Current local investigation</small></article></div>
-          <section className="panel"><div className="panel-title"><div><h2>Recent investigation</h2><p>Your latest local inspection</p></div><button className="text-button" onClick={() => setActive('evidence')} disabled={!report}>Open evidence →</button></div>
-            {history.length ? <div className="history-list">{history.slice(0, 8).map(item => <button className="recent-row history-item" key={item.id} onClick={() => { setReport(item); setActive('evidence'); }}><span className="file-icon">⌁</span><span className="file-details"><b>{item.artifactName}</b><small>{item.artifactSha256.slice(0, 24)}… · {new Date(item.createdAt).toLocaleString()}</small></span><span className="neutral-pill">{item.status}</span></button>)}</div> : <div className="empty-state"><div className="empty-symbol">⌕</div><b>No investigations yet</b><p>Start by adding a Java class, JAR, or diagnostic artifact.</p><button className="secondary" onClick={() => setActive('upload')}>Choose an artifact</button></div>}
+        {active === 'overview' && <><div className="page-heading"><div><span className="eyebrow">YOUR WORKSPACE</span><h1>Investigation overview</h1><p>Upload a file, review what TraceZero found, and inspect its evidence.</p></div><button className="primary" onClick={() => setActive('upload')}>＋ New investigation</button></div>
+          <div className="metric-grid"><article className="metric"><span>INVESTIGATIONS</span><b>{history.length}</b><small>Saved in this browser</small></article><article className="metric"><span>EVIDENCE RECORDS</span><b>{history.reduce((total, item) => total + item.evidence.length, 0)}</b><small>Across saved investigations</small></article><article className="metric"><span>LATEST FILE</span><b>{history[0]?.artifactName ?? '—'}</b><small>{history[0]?.artifactKind ?? 'Upload your first file'}</small></article></div>
+          <section className="panel"><div className="panel-title"><div><h2>Recent investigation</h2><p>Open any saved investigation to inspect its results</p></div><button className="text-button" onClick={() => setActive('evidence')} disabled={!report}>Open evidence →</button></div>
+            {history.length ? <div className="history-list">{history.slice(0, 8).map(item => <button className="recent-row history-item" key={item.id} onClick={() => { setReport(item); setViewerTab('summary'); setQuery(''); setActive('evidence'); }}><span className="file-icon">⌁</span><span className="file-details"><b>{item.artifactName}</b><small>{item.artifactSha256.slice(0, 24)}… · {new Date(item.createdAt).toLocaleString()}</small></span><span className="neutral-pill">{item.evidence.length} records</span></button>)}</div> : <div className="empty-state"><div className="empty-symbol">⌕</div><b>No investigations yet</b><p>Start by adding a Java class, JAR, or diagnostic artifact.</p><button className="secondary" onClick={() => setActive('upload')}>Choose an artifact</button></div>}
           </section>
-          <div className="notice"><b>Evidence-first preview</b><span>Browser header checks are unverified observations. Full parser results are marked separately. Dynamic execution is disabled.</span></div>
+          <div className="notice"><b>What these results mean</b><span>TraceZero keeps observations separate from parser facts. Uploaded files are inspected, not executed.</span></div>
         </>}
         {active === 'upload' && <><div className="page-heading"><div><span className="eyebrow">START HERE</span><h1>New investigation</h1><p>Add an artifact to begin a traceable inspection.</p></div></div>
           <section className="panel upload-panel"><h2>Upload artifact</h2><p>Supported inputs: Java .class, .jar, stack traces, JVM crash logs and text diagnostics. Maximum 64 MiB.</p>
@@ -207,12 +220,23 @@ export default function App() {
           </section>
           <div className="notice"><b>Safety boundary</b><span>TraceZero does not execute uploaded artifacts. Reproduction is marked “not run” until a separately reviewed sandbox is available.</span></div>
         </>}
-        {active === 'evidence' && <><div className="page-heading"><div><span className="eyebrow">TRACEABLE FINDINGS</span><h1>Evidence viewer</h1><p>Every observation retains its artifact fingerprint and provenance.</p></div>{report && <div className="header-actions"><button className="secondary" onClick={() => downloadEvidence(report.artifactName, report)}>↓ Export JSON</button>{['Java class file', 'ZIP / JAR archive'].includes(report.artifactKind) && API_BASE && <button className="secondary" disabled={busy} onClick={downloadByteBr}>{busy ? 'Converting…' : '↓ Download ByteBr'}</button>}{report.artifactKind === 'ByteBr package' && API_BASE && <button className="secondary" disabled={busy} onClick={restoreByteBr}>{busy ? 'Restoring…' : '↓ Restore original'}</button>}</div>}</div>
-          {report && <section className="panel"><div className="report-head"><div><h2>{report.artifactName}</h2><p>{report.artifactKind} · {report.status}</p></div><span className="neutral-pill">NOT A FINAL REPORT</span></div><div className="hash-line"><span>SHA-256</span><code>{report.artifactSha256}</code></div>
-            <div className="evidence-toolbar"><b>{report.evidence.length} evidence record(s)</b><input aria-label="Filter evidence" placeholder="Filter evidence…" value={query} onChange={e => setQuery(e.target.value)} /></div>
-            {evidence.map(item => <article className="evidence-card" key={item.id}><div className="evidence-top"><b>{item.kind.replaceAll('_', ' ')}</b><span className={item.verified ? 'verified-pill' : 'hypothesis-pill'}>{item.verified ? 'Verified parser fact' : 'Unverified observation'}</span></div><p>{item.claim}</p><div className="evidence-meta"><span>Source: {item.source}</span><span>Offset: {item.provenance.offset}</span><span>ID: {item.id}</span></div></article>)}
-            {evidence.length === 0 && <p className="empty-filter">No evidence matches this filter.</p>}
-          </section>}
+        {active === 'evidence' && report && <><div className="page-heading"><div><span className="eyebrow">INVESTIGATION DETAILS</span><h1>{report.artifactName}</h1><p>{report.artifactKind} · Inspected {new Date(report.createdAt).toLocaleString()}</p></div><div className="header-actions"><button className="secondary" onClick={() => downloadEvidence(report.artifactName, report)}>↓ Export JSON</button>{['Java class file', 'ZIP / JAR archive'].includes(report.artifactKind) && API_BASE && <button className="secondary" disabled={busy} onClick={downloadByteBr}>{busy ? 'Converting…' : '↓ Download ByteBr'}</button>}{report.artifactKind === 'ByteBr package' && API_BASE && <button className="secondary" disabled={busy} onClick={restoreByteBr}>{busy ? 'Restoring…' : '↓ Restore original'}</button>}</div></div>
+          <section className="panel">
+            <div className="report-head"><div><h2>Investigation summary</h2><p>Understand what TraceZero has checked</p></div><span className="neutral-pill">{report.evidence.length} evidence records</span></div>
+            <div className="hash-line"><span>SHA-256 fingerprint</span><code>{report.artifactSha256}</code></div>
+            <div className="viewer-tabs" role="tablist" aria-label="Evidence views">
+              <button className={viewerTab === 'summary' ? 'active' : ''} onClick={() => setViewerTab('summary')}>Summary</button>
+              <button className={viewerTab === 'facts' ? 'active' : ''} onClick={() => setViewerTab('facts')}>Evidence & facts</button>
+              <button className={viewerTab === 'hex' ? 'active' : ''} onClick={() => setViewerTab('hex')}>Hex preview</button>
+              <button className={viewerTab === 'provenance' ? 'active' : ''} onClick={() => setViewerTab('provenance')}>File details</button>
+              <button className={viewerTab === 'activity' ? 'active' : ''} onClick={() => setViewerTab('activity')}>Activity</button>
+            </div>
+            {viewerTab === 'summary' && <div className="viewer-content"><div className="result-callout"><b>{report.status === 'Header check only' ? 'Basic file identification completed' : 'Parser inspection response received'}</b><p>{report.evidence[0]?.claim ?? 'No observations were produced.'}</p><small>{report.status === 'Header check only' ? 'This is an initial file-header observation, not a complete parser investigation.' : 'Open Evidence & facts to inspect the records returned by the parser.'}</small></div><button className="primary" onClick={() => setViewerTab('facts')}>View evidence records →</button></div>}
+            {viewerTab === 'facts' && <div className="viewer-content"><div className="evidence-toolbar"><b>{report.evidence.length} evidence record(s)</b><input aria-label="Filter evidence" placeholder="Search evidence…" value={query} onChange={e => setQuery(e.target.value)} /></div>{evidence.map(item => <article className="evidence-card" key={item.id}><div className="evidence-top"><b>{item.kind.replaceAll('_', ' ')}</b><span className={item.verified ? 'verified-pill' : 'hypothesis-pill'}>{item.verified ? 'Parser response' : 'Unverified observation'}</span></div><p>{item.claim}</p><div className="evidence-meta"><span>Source: {item.source}</span><span>Offset: {item.provenance.offset}</span><span>ID: {item.id}</span></div><details className="evidence-details"><summary>Inspect record details</summary><dl><dt>Evidence ID</dt><dd>{item.id}</dd><dt>Evidence type</dt><dd>{item.kind}</dd><dt>Artifact SHA-256</dt><dd>{item.provenance.artifact_sha256}</dd><dt>Source</dt><dd>{item.source}</dd><dt>Artifact location</dt><dd>{item.provenance.offset}</dd></dl></details></article>)}{evidence.length === 0 && <p className="empty-filter">No evidence matches this search.</p>}</div>}
+            {viewerTab === 'hex' && <div className="viewer-content"><h3>Raw file preview</h3><p className="help-text">First 256 bytes of the uploaded file. Read-only preview, not disassembly.</p><pre className="hex-view">{report.rawPreview ?? 'Raw preview was not saved for this older investigation. Upload the artifact again to generate it.'}</pre></div>}
+            {viewerTab === 'provenance' && <div className="viewer-content"><h3>Artifact fingerprint and provenance</h3><dl className="detail-list"><dt>Artifact name</dt><dd>{report.artifactName}</dd><dt>Detected type</dt><dd>{report.artifactKind}</dd><dt>SHA-256</dt><dd>{report.artifactSha256}</dd><dt>Inspection time</dt><dd>{new Date(report.createdAt).toLocaleString()}</dd><dt>Evidence sources</dt><dd>{report.evidence.map(item => item.source).filter((value, index, all) => all.indexOf(value) === index).join(', ') || 'None'}</dd></dl></div>}
+            {viewerTab === 'activity' && <div className="viewer-content"><ol className="activity-list"><li><b>Artifact selected</b><span>{report.artifactName}</span></li><li><b>SHA-256 calculated</b><span>Fingerprint recorded for provenance</span></li><li><b>Inspection performed</b><span>{report.status}</span></li><li><b>Evidence saved</b><span>{report.evidence.length} record(s) stored in this browser</span></li></ol></div>}
+          </section>
         </>}
       </div>
     </main>
