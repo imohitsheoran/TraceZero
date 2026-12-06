@@ -128,6 +128,28 @@ jobs:
           path: artifacts/
           if-no-files-found: warn
 
+
+  container-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download source snapshot
+        run: curl --fail --location "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" | tar -xz --strip-components=1
+      - name: Build API image
+        run: docker build --pull -f backend/Dockerfile -t tracezero-api:ci .
+      - name: Verify non-root runtime and health endpoint
+        run: |
+          test "$(docker image inspect tracezero-api:ci --format '{{.Config.User}}')" = "10001:10001"
+          docker run --detach --name tracezero-api -p 127.0.0.1:8000:8000 tracezero-api:ci
+          trap 'docker logs tracezero-api || true; docker rm -f tracezero-api || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/health > /tmp/tracezero-health.json; then
+              break
+            fi
+            sleep 1
+          done
+          grep -q '"dynamic_execution":false' /tmp/tracezero-health.json
+
   jvm-parser:
     runs-on: ubuntu-latest
     steps:
