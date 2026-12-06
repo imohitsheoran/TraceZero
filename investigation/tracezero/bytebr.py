@@ -86,19 +86,38 @@ def parse_path(src:Path,out:Path,force=False):
         raise ValueError("input file exceeds compressed/source size limit")
     if src.suffix.lower()==".class":
         atomic_write(out/(src.stem+".ByteBr"),make_bytebr(src.read_bytes(),src.name),force);return
-    total=0;entries=[];count=0
+    total=0;entries=[];count=0;seen_paths=set()
     with zipfile.ZipFile(src) as z:
         for info in z.infolist():
             count+=1
             if count>10000:raise ValueError("jar entry-count limit exceeded")
-            p=PurePosixPath(info.filename)
-            if p.is_absolute() or ".." in p.parts or "\\" in info.filename or (p.parts and ":" in p.parts[0]):raise ValueError("unsafe ZIP path")
+            raw_name=info.filename
+            if not raw_name or "\\x00" in raw_name or "\\\\" in raw_name:
+                raise ValueError("unsafe ZIP path")
+            normalized=raw_name[:-1] if info.is_dir() and raw_name.endswith("/") else raw_name
+            parts=normalized.split("/")
+            p=PurePosixPath(raw_name)
+            if (p.is_absolute() or not parts or any(part in ("", ".", "..") for part in parts)
+                    or (parts and ":" in parts[0])):
+                raise ValueError("unsafe ZIP path")
+            path_key="/".join(parts).casefold()
+            if path_key in seen_paths:
+                raise ValueError("duplicate or case-colliding ZIP path")
+            seen_paths.add(path_key)
+            mode=(info.external_attr >> 16) & 0xFFFF
+            file_type=mode & 0o170000
+            if file_type not in (0, 0o040000, 0o100000):
+                raise ValueError("unsupported special file in ZIP archive")
+            if info.flag_bits & 0x1:
+                raise ValueError("encrypted ZIP entries are not supported")
             total+=info.file_size
             if total>512*1024*1024:raise ValueError("jar uncompressed-size limit exceeded")
             if info.file_size>64*1024*1024 or (info.file_size and not info.compress_size):raise ValueError("jar entry size/compression limit exceeded")
             if info.compress_size and info.file_size/info.compress_size>200:raise ValueError("zip-bomb ratio limit exceeded")
             if info.is_dir():continue
             payload=z.read(info)
+            if len(payload)!=info.file_size:
+                raise ValueError("ZIP entry size does not match its central-directory metadata")
             if len(payload)>64*1024*1024:raise ValueError("actual jar entry size limit exceeded")
             if info.filename.endswith(".class"):
                 atomic_write((out/PurePosixPath(info.filename)).with_suffix(".ByteBr"),make_bytebr(payload,Path(info.filename).name),force)
