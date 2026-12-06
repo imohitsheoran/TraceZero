@@ -602,8 +602,16 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
  Reader r;uint16_t n,i,x,y,z;uint32_t len;
  if(!cp_index_ok(c,a->name_index,1u)||a->data_offset>c->source_length||
     a->length>c->source_length-a->data_offset)return 0;
- if(cp_utf8_equals(c,a->name_index,"ConstantValue"))
-  return attr_payload_u2_index(c,a,0u);
+ if(cp_utf8_equals(c,a->name_index,"ConstantValue")) {
+  uint16_t index;
+  uint8_t tag;
+  if(a->length!=2u)return 0;
+  index=(uint16_t)(((uint16_t)c->source[a->data_offset]<<8)|
+                   (uint16_t)c->source[a->data_offset+1u]);
+  if(!cp_index_ok(c,index,0u))return 0;
+  tag=c->constant_pool[index].tag;
+  return tag==3u||tag==4u||tag==5u||tag==6u||tag==8u;
+ }
  if(cp_utf8_equals(c,a->name_index,"Signature"))
   return validate_signature_attribute(c,a);
  if(cp_utf8_equals(c,a->name_index,"SourceFile"))
