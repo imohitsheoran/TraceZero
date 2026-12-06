@@ -38,7 +38,11 @@ export async function listInvestigations(): Promise<LocalInvestigation[]> {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, 'readonly');
       const req = tx.objectStore(STORE).getAll();
-      req.onsuccess = () => resolve(req.result as LocalInvestigation[]);
+      req.onsuccess = () => {
+        const records = req.result as LocalInvestigation[];
+        records.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+        resolve(records);
+      }
       req.onerror = () => reject(req.error);
     });
   } finally { db.close(); }
