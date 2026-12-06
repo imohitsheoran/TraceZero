@@ -506,17 +506,36 @@ static int validate_fixed_attribute(const TzJvmClass *c,const TzJvmAttribute *a)
  if(cp_utf8_equals(c,a->name_index,"Exceptions")||
     cp_utf8_equals(c,a->name_index,"NestMembers")||
     cp_utf8_equals(c,a->name_index,"PermittedSubclasses")) {
-  if(cp_utf8_equals(c,a->name_index,"NestMembers")&&c->major_version<55u)return 0;
-  if(cp_utf8_equals(c,a->name_index,"PermittedSubclasses")&&c->major_version<61u)return 0;
+  uint16_t *seen=(uint16_t*)calloc(65535u,sizeof(uint16_t));
+  if(!seen)return 0;
+  if(cp_utf8_equals(c,a->name_index,"NestMembers")&&c->major_version<55u){free(seen);return 0;}
+  if(cp_utf8_equals(c,a->name_index,"PermittedSubclasses")&&c->major_version<61u){free(seen);return 0;}
   n=rd_u16be(&r);
-  for(i=0;i<n;i++){x=rd_u16be(&r);if(!cp_index_ok(c,x,7u))return 0;}
-  return !r.err&&r.pos==r.len;
+  for(i=0;i<n;i++){
+   x=rd_u16be(&r);
+   if(!cp_index_ok(c,x,7u)||module_duplicate(seen,i,x)){free(seen);return 0;}
+   seen[i]=x;
+  }
+  free(seen);return !r.err&&r.pos==r.len;
  }
  if(cp_utf8_equals(c,a->name_index,"InnerClasses")) {
+  uint16_t *seen=(uint16_t*)calloc(65535u,sizeof(uint16_t));
+  if(!seen)return 0;
   n=rd_u16be(&r);
-  for(i=0;i<n;i++){x=rd_u16be(&r);y=rd_u16be(&r);z=rd_u16be(&r);(void)rd_u16be(&r);
-   if(!cp_index_ok(c,x,7u)||(y&&!cp_index_ok(c,y,7u))||(z&&!cp_index_ok(c,z,1u)))return 0;}
-  return !r.err&&r.pos==r.len;
+  for(i=0;i<n;i++){
+   uint16_t inner=rd_u16be(&r),outer=rd_u16be(&r),inner_name=rd_u16be(&r),flags=rd_u16be(&r);
+   unsigned visibility=(unsigned)((flags&0x0001u)!=0u)+
+      (unsigned)((flags&0x0002u)!=0u)+(unsigned)((flags&0x0004u)!=0u);
+   if(!cp_index_ok(c,inner,7u)||(outer&&!cp_index_ok(c,outer,7u))||
+      (inner_name&&!cp_index_ok(c,inner_name,1u))||
+      (flags&~0x761fu)!=0u||visibility>1u||
+      ((flags&0x0010u)&&(flags&0x0400u))||
+      ((flags&0x0200u)&&!(flags&0x0400u))||
+      ((flags&0x2000u)&&!(flags&0x0200u))||
+      module_duplicate(seen,i,inner)){free(seen);return 0;}
+   seen[i]=inner;
+  }
+  free(seen);return !r.err&&r.pos==r.len;
  }
  if(cp_utf8_equals(c,a->name_index,"EnclosingMethod")) {
   x=rd_u16be(&r);y=rd_u16be(&r);
