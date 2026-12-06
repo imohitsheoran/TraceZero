@@ -89,10 +89,13 @@ static int validate_cp(const TzJvmClass *c) {
   case 0:
    break;
   case 7: case 8: case 16: case 19: case 20:
-   if(!cp_index_ok(c,e->a,1u)) return 0;
+   if((e->tag==16u&&c->major_version<51u)||
+      ((e->tag==19u||e->tag==20u)&&c->major_version<53u)||
+      !cp_index_ok(c,e->a,1u)) return 0;
    break;
   case 9: case 10: case 11: {
    const TzJvmCpEntry *nt;
+   if(e->tag==11u&&c->major_version<52u)return 0;
    if(!cp_index_ok(c,e->a,7u)||!cp_index_ok(c,e->b,12u)) return 0;
    nt=&c->constant_pool[e->b];
    if(!valid_member_descriptor(c,nt->b,e->tag!=9u)) return 0;
@@ -102,7 +105,7 @@ static int validate_cp(const TzJvmClass *c) {
    if(!cp_index_ok(c,e->a,1u)||!cp_index_ok(c,e->b,1u)) return 0;
    break;
   case 15:
-   if(e->a<1u||e->a>9u||!cp_index_ok(c,e->b,0u)) return 0;
+   if(c->major_version<51u||e->a<1u||e->a>9u||!cp_index_ok(c,e->b,0u)) return 0;
    if((e->a<=4u && c->constant_pool[e->b].tag!=9u) ||
       ((e->a==5u||e->a==8u) && c->constant_pool[e->b].tag!=10u) ||
       ((e->a==6u||e->a==7u) && c->constant_pool[e->b].tag!=10u && c->constant_pool[e->b].tag!=11u) ||
@@ -110,6 +113,8 @@ static int validate_cp(const TzJvmClass *c) {
    break;
   case 17: case 18: {
    const TzJvmCpEntry *nt;
+   if((e->tag==17u&&c->major_version<55u)||
+      (e->tag==18u&&c->major_version<51u))return 0;
    if(!cp_index_ok(c,e->b,12u)) return 0;
    nt=&c->constant_pool[e->b];
    if(!valid_member_descriptor(c,nt->b,e->tag==18u)) return 0;
