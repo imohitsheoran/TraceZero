@@ -4,6 +4,8 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     environment:
+      TRACEZERO_ENV: ${TRACEZERO_ENV:-development}
+      TRACEZERO_API_KEY: ${TRACEZERO_API_KEY:-}
       TRACEZERO_DATABASE_URL: postgresql://tracezero:tracezero@db:5432/tracezero
       TRACEZERO_REDIS_URL: redis://redis:6379/0
     ports: ["8000:8000"]
