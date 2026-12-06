@@ -42,5 +42,5 @@ if(TZ_BUILD_WASM)
   "-sALLOW_MEMORY_GROWTH=1"
   "-sFILESYSTEM=0"
   "-sEXPORTED_FUNCTIONS=['_malloc','_free','_tz_jvm_wasm_inspect','_tz_jvm_wasm_free']"
-  "-sEXPORTED_RUNTIME_METHODS=['HEAPU8']")
+  "-sEXPORTED_RUNTIME_METHODS=['HEAPU8','HEAPU32']")
 endif()
