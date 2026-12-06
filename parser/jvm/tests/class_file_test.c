@@ -12,6 +12,14 @@ static const uint8_t hello[]={
 int main(int argc,char **argv){
  TzJvmClass c;uint8_t bad[sizeof(hello)];assert(tz_jvm_parse_class(hello,sizeof(hello),&c)==TZ_JVM_OK);
  {
+  char json[512];size_t written=tz_jvm_inspect_json(hello,sizeof(hello),json,sizeof(json)-1u);
+  assert(written>0u);json[written]='\\0';
+  assert(strstr(json,"\\"class_name\\":\\"C\\"")!=NULL);
+  assert(strstr(json,"\\"major_version\\":52")!=NULL);
+  assert(strstr(json,"\\"status\\":\\"parsed\\"")!=NULL);
+  assert(tz_jvm_inspect_json(hello,sizeof(hello),json,8u)==0u);
+ }
+ {
   static const uint8_t method_type_class[]={
    0xca,0xfe,0xba,0xbe,0,0,0,50,0,5,
    7,0,2,1,0,16,'j','a','v','a','/','l','a','n','g','/','O','b','j','e','c','t',
