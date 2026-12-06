@@ -34,6 +34,8 @@ int main(int argc,char **argv){
  assert(tz_jvm_parse_class(bad,sizeof(bad),&c)!=TZ_JVM_OK);
  memcpy(bad,hello,sizeof(hello));bad[11]=0;bad[12]=1;
  assert(tz_jvm_parse_class(bad,sizeof(bad),&c)!=TZ_JVM_OK);
+ memcpy(bad,hello,sizeof(hello));bad[16]=0;
+ assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_CONSTANT_REF);
  assert(tz_jvm_parse_class(hello,sizeof(hello)-1u,&c)!=TZ_JVM_OK);
  memcpy(bad,hello,sizeof(hello));bad[5]=1;
  assert(tz_jvm_parse_class(bad,sizeof(bad),&c)==TZ_JVM_E_VERSION);
