@@ -32,14 +32,20 @@ static int descriptor_type(const uint8_t *p,size_t n,size_t *pos,int allow_void)
  case 'V':
   if(allow_void&&arrays==0u){(*pos)++;return 1;}return 0;
  case 'L':{
-  size_t start;
-  (*pos)++;start=*pos;
+  size_t start,segment;
+  (*pos)++;start=*pos;segment=start;
   while(*pos<n&&p[*pos]!=';'){
    uint8_t ch=p[*pos];
-   if(ch=='.'||ch=='['||ch=='('||ch==')')return 0;
+   /* CONSTANT_Class names use JVM internal form: non-empty slash-separated
+      components, with '.', ';' and '[' forbidden inside a component. */
+   if(ch=='.'||ch=='[')return 0;
+   if(ch=='/'){
+    if(*pos==segment)return 0;
+    segment=*pos+1u;
+   }
    (*pos)++;
   }
-  if(*pos==start||*pos>=n)return 0;
+  if(*pos==start||*pos>=n||*pos==segment)return 0;
   (*pos)++;return 1;
  }
  default:return 0;
