@@ -90,6 +90,27 @@ static int valid_member_descriptor(const TzJvmClass *c,uint16_t index,int is_met
  e=&c->constant_pool[index];
  return tz_jvm_validate_descriptor(e->bytes,e->length,is_method);
 }
+static int valid_member_name(const TzJvmClass *c,uint16_t index,int is_method) {
+ const TzJvmCpEntry *name;
+ size_t i;
+ if(!cp_index_ok(c,index,1u))return 0;
+ name=&c->constant_pool[index];
+ if(name->length==0u)return 0;
+ if(is_method&&((name->length==6u&&memcmp(name->bytes,"<init>",6u)==0)||
+                (name->length==8u&&memcmp(name->bytes,"<clinit>",8u)==0)))return 1;
+ for(i=0u;i<name->length;i++) {
+  uint8_t ch=name->bytes[i];
+  if(ch=='.'||ch==';'||ch=='['||ch=='/'||
+     (is_method&&(ch=='<'||ch=='>')))return 0;
+ }
+ return 1;
+}
+static int same_utf8(const TzJvmClass *c,uint16_t left,uint16_t right) {
+ const TzJvmCpEntry *a,*b;
+ if(!cp_index_ok(c,left,1u)||!cp_index_ok(c,right,1u))return 0;
+ a=&c->constant_pool[left];b=&c->constant_pool[right];
+ return a->length==b->length&&memcmp(a->bytes,b->bytes,a->length)==0;
+}
 static int parse_members(Reader *r,TzJvmClass *c,uint16_t count,TzJvmMember **out,int is_method) {
  uint16_t i; TzJvmMember *m=NULL;
  if(count>TZ_JVM_MAX_MEMBERS)return 0;
@@ -97,9 +118,34 @@ static int parse_members(Reader *r,TzJvmClass *c,uint16_t count,TzJvmMember **ou
  for(i=0;i<count;i++){
   m[i].access_flags=rd_u16be(r);m[i].name_index=rd_u16be(r);
   m[i].descriptor_index=rd_u16be(r);m[i].attribute_count=rd_u16be(r);
-  if(!cp_index_ok(c,m[i].name_index,1u)||!valid_member_descriptor(c,m[i].descriptor_index,is_method)||
+  if(!valid_member_name(c,m[i].name_index,is_method)||
+     !valid_member_descriptor(c,m[i].descriptor_index,is_method)||
      !parse_attributes(r,c,m[i].attribute_count,&m[i].attributes)){
    uint16_t j;for(j=0;j<=i;j++)free(m[j].attributes);free(m);return 0;
+  }
+  if(is_method&&c->constant_pool[m[i].name_index].length==6u&&
+     memcmp(c->constant_pool[m[i].name_index].bytes,"<init>",6u)==0) {
+   const TzJvmCpEntry *descriptor=&c->constant_pool[m[i].descriptor_index];
+   if(descriptor->length==0u||descriptor->bytes[descriptor->length-1u]!='V') {
+    uint16_t j;for(j=0;j<=i;j++)free(m[j].attributes);free(m);return 0;
+   }
+  }
+  if(is_method&&c->constant_pool[m[i].name_index].length==8u&&
+     memcmp(c->constant_pool[m[i].name_index].bytes,"<clinit>",8u)==0) {
+   const TzJvmCpEntry *descriptor=&c->constant_pool[m[i].descriptor_index];
+   if(descriptor->length!=3u||memcmp(descriptor->bytes,"()V",3u)!=0||
+      (m[i].access_flags&0x0008u)==0u) {
+    uint16_t j;for(j=0;j<=i;j++)free(m[j].attributes);free(m);return 0;
+   }
+  }
+  {
+   uint16_t previous;
+   for(previous=0u;previous<i;previous++) {
+    if(same_utf8(c,m[previous].name_index,m[i].name_index)&&
+       same_utf8(c,m[previous].descriptor_index,m[i].descriptor_index)) {
+     uint16_t j;for(j=0;j<=i;j++)free(m[j].attributes);free(m);return 0;
+    }
+   }
   }
  }
  *out=m;return !r->err;
