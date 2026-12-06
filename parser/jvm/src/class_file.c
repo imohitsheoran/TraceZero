@@ -642,9 +642,45 @@ static int attribute_context_allowed(const TzJvmClass *c,
    return context!=ATTR_CONTEXT_CODE&&context!=ATTR_CONTEXT_RECORD_COMPONENT;
  return 1; /* Unknown attributes are opaque and context-neutral. */
 }
+static int is_known_attribute(const TzJvmClass *c,uint16_t name_index) {
+ static const char *const names[]={"ConstantValue","Code","StackMapTable","Exceptions",
+  "InnerClasses","EnclosingMethod","Synthetic","Signature","SourceFile",
+  "SourceDebugExtension","LineNumberTable","LocalVariableTable","LocalVariableTypeTable",
+  "Deprecated","RuntimeVisibleAnnotations","RuntimeInvisibleAnnotations",
+  "RuntimeVisibleParameterAnnotations","RuntimeInvisibleParameterAnnotations",
+  "RuntimeVisibleTypeAnnotations","RuntimeInvisibleTypeAnnotations","AnnotationDefault",
+  "BootstrapMethods","MethodParameters","Module","ModulePackages","ModuleMainClass",
+  "NestHost","NestMembers","Record","PermittedSubclasses","ModuleTarget",
+  "ModuleResolution","ModuleHashes"};
+ size_t i;
+ for(i=0u;i<sizeof(names)/sizeof(names[0]);i++)
+  if(cp_utf8_equals(c,name_index,names[i]))return 1;
+ return 0;
+}
+static int repeatable_attribute(const TzJvmClass *c,uint16_t name_index,int context) {
+ return context==ATTR_CONTEXT_CODE&&
+  (cp_utf8_equals(c,name_index,"LineNumberTable")||
+   cp_utf8_equals(c,name_index,"LocalVariableTable")||
+   cp_utf8_equals(c,name_index,"LocalVariableTypeTable"));
+}
+static int validate_attribute_uniqueness(const TzJvmClass *c,
+                                         const TzJvmAttribute *attributes,
+                                         uint16_t count,int context) {
+ uint16_t i,j;
+ for(i=0u;i<count;i++) {
+  if(!is_known_attribute(c,attributes[i].name_index)||
+     repeatable_attribute(c,attributes[i].name_index,context))continue;
+  for(j=0u;j<i;j++)
+   if(is_known_attribute(c,attributes[j].name_index)&&
+      same_utf8(c,attributes[i].name_index,attributes[j].name_index))return 0;
+ }
+ return 1;
+}
 static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m,
                                       int is_method) {
  uint16_t i,constant_values=0u;
+ if(!validate_attribute_uniqueness(c,m->attributes,m->attribute_count,
+       is_method?ATTR_CONTEXT_METHOD:ATTR_CONTEXT_FIELD))return 0;
  for(i=0;i<m->attribute_count;i++) {
   const TzJvmAttribute *attribute=&m->attributes[i];
   if(!attribute_context_allowed(c,attribute,is_method?ATTR_CONTEXT_METHOD:ATTR_CONTEXT_FIELD)||
@@ -782,6 +818,8 @@ static TzJvmStatus parse_class_inner(const uint8_t *data,size_t length,TzJvmClas
  }
  out->attributes_count=rd_u16be(&r);
  if(!parse_attributes(&r,out,out->attributes_count,&out->attributes))return fail(out,TZ_JVM_E_STRUCTURE,&r);
+ if(!validate_attribute_uniqueness(out,out->attributes,out->attributes_count,
+                                   ATTR_CONTEXT_CLASS))return fail(out,TZ_JVM_E_STRUCTURE,&r);
  for(i=0;i<out->attributes_count;i++)
   if(!attribute_context_allowed(out,&out->attributes[i],ATTR_CONTEXT_CLASS)||
      !validate_fixed_attribute(out,&out->attributes[i]))
