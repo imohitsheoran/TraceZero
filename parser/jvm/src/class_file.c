@@ -41,7 +41,7 @@ static int descriptor_type(const uint8_t *p,size_t n,size_t *pos,int allow_void)
    if(ch=='/' ){
     if(*pos==segment_start)return 0;
     segment_start=*pos+1u;
-   } else if(ch=='.'||ch=='['||ch=='('||ch==')'||ch=='\\0')return 0;
+   } else if(ch=='.'||ch=='['||ch=='('||ch==')'||ch=='\0')return 0;
    (*pos)++;
   }
   if(*pos==start||*pos>=n||*pos==segment_start)return 0;
