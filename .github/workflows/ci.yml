@@ -64,10 +64,10 @@ jobs:
           emcmake cmake -S parser/jvm -B build-jvm-wasm -DTZ_BUILD_WASM=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build-jvm-wasm --target tzjvm_wasm --parallel
           mkdir -p frontend/public/wasm
-          cp build-jvm-wasm/tzjvm_wasm.js frontend/public/wasm/tzjvm.js
-          cp build-jvm-wasm/tzjvm_wasm.wasm frontend/public/wasm/tzjvm.wasm
-          test -s frontend/public/wasm/tzjvm.js
-          test -s frontend/public/wasm/tzjvm.wasm
+          cp build-jvm-wasm/tzjvm_wasm.js frontend/public/wasm/tzjvm_wasm.js
+          cp build-jvm-wasm/tzjvm_wasm.wasm frontend/public/wasm/tzjvm_wasm.wasm
+          test -s frontend/public/wasm/tzjvm_wasm.js
+          test -s frontend/public/wasm/tzjvm_wasm.wasm
       - run: pnpm build
       - name: Verify static deployment bundle and hosting policy
         run: |
