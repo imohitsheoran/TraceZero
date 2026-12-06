@@ -92,3 +92,40 @@ def test_finder_opcode_hints_cover_monitor_array_store_and_linkage_failures():
     assert "invokeinterface" in OPCODE_HINTS["NoSuchMethodError"]
     assert "getfield" in OPCODE_HINTS["NoSuchFieldError"]
     assert "invokestatic" in OPCODE_HINTS["UnsatisfiedLinkError"]
+
+
+
+def test_finder_skips_malformed_crash_and_bytebr_shapes():
+    assert find_frames(None, []) == []
+    assert find_frames({"exceptions": "bad"}, []) == []
+    assert find_frames({"exceptions": [None, {"type": None}, {
+        "type": "java.lang.NullPointerException", "frames": [
+            None, {"class": None, "method": "run"}, {"class": "A", "method": "run"}
+        ],
+    }]}, [None, {"types": "bad"}]) == []
+
+
+def test_finder_ignores_boolean_and_invalid_source_line_values():
+    docs = [{
+        "original": {"sha256": "a" * 64},
+        "types": [{
+            "id": "T", "name": "app/A",
+            "methods": [{
+                "id": "M", "name": "run", "descriptor": "()V",
+                "attributes": [{
+                    "name": "Code", "code_length": 2,
+                    "instructions": [{"off": 0, "length": 1, "op": "getfield"}],
+                    "attributes": [{"name": "LineNumberTable", "lines": [
+                        {"start_pc": 0, "line": 7}
+                    ]}],
+                }],
+            }],
+        }],
+    }]
+    crash = {"exceptions": [{"type": "java.lang.NullPointerException", "frames": [
+        {"class": "app.A", "method": "run", "line": True, "raw_line_no": -1}
+    ]}]}
+    results = find_frames(crash, docs)
+    assert len(results) == 1
+    assert results[0]["record"]["confidence"] == "low"
+    assert results[0]["record"]["provenance"]["input_refs"] == []
