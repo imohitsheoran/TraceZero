@@ -87,10 +87,24 @@ static int parse_members(Reader *r,TzJvmClass *c,uint16_t count,TzJvmMember **ou
  }
  *out=m;return !r->err;
 }
+static int validate_cp_utf8(const TzJvmCpEntry *entry) {
+ char *decoded;
+ size_t decoded_length=0u;
+ size_t capacity=(size_t)entry->length*3u;
+ int valid;
+ if(capacity==0u)capacity=1u;
+ decoded=(char*)malloc(capacity);
+ if(!decoded)return 0;
+ valid=tz_mutf8_decode(entry->bytes,entry->length,decoded,capacity,&decoded_length);
+ free(decoded);
+ return valid;
+}
+
 static int validate_cp(const TzJvmClass *c) {
  uint16_t i;
  for(i=1;i<c->constant_pool_count;i++){
   const TzJvmCpEntry *e=&c->constant_pool[i];
+  if(e->tag==1u&&!validate_cp_utf8(e))return 0;
   switch(e->tag){
   case 0:
    break;
