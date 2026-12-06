@@ -8,17 +8,31 @@ Status is evidence-based. A task is not complete until all its acceptance criter
 | P02 Evidence | Complete | Draft 2020-12 evidence/investigation/report schemas, version-aware validator CLI, generated Python/TS models, 10+ fixtures, 3 end-to-end examples | None for P02 acceptance; maintain backward compatibility on schema changes |
 | P03 ByteBr | Complete | Java v1.0 spec/schema, fixed footer, canonical hash, MUTF-8 fallback, resolved instruction schema, stable IDs, Hello World binary artifact and parser/Finder contract review | Writer migration remains P06; P03 acceptance complete |
 | P04 C core | Complete | Bounds-checked Reader, arena, vector, StrBuf, HashMap, limits, errors/diagnostics, SHA-256, strict MUTF-8, streaming canonical JSON; eight ASan/UBSan CTest suites and 30-minute libFuzzer soak (Reader 15m + MUTF-8 15m) passed on [CI run 47534757014](https://github.com/imohitsheoran/TraceZero/actions/runs/47534757014) | None for P04 acceptance; retain regression and fuzz coverage |
-| P05 JVM parser | In progress | C11 parser: magic/version, CP tags 1/3–12/15–20, CP reference checks, descriptor grammar, Code structure, initial bytecode/branch/switch validation, common attribute structural checks and shared Modified UTF-8 decode API; sanitizer CI passed on [CI run 47559101283](https://github.com/imohitsheoran/TraceZero/actions/runs/47559101283) | Remaining standard-attribute semantics, complete opcode/operand validation audit, MUTF-8 semantic integration, javap differential, 10k JDK corpus, long fuzz gate, ByteBr integration |
-| P06 ByteBr CLI | Partial | tz-parse/tz-restore/tz-verify; class/JAR archive restoration; ZIP path/size guards | ZIP bomb tests, jar metadata fidelity, deterministic goldens, overwrite/extension matrix |
-| P07 Quality | Partial | Unit tests, C sanitizers, 50 synthetic crash fixture generator, Java corpus build | Nightly fuzz/auto issue, javap comparison, 24h release run |
-| P08 Crash parser | Partial | Java stack traces, causes, hs_err key fields, thread dumps, sensitive-pattern redaction hooks | 100+ trace tests, 10 hs_err corpus, streaming 100MB performance |
-| P09 Finder | Partial | Class/method/line mapping and conservative exception-opcode hints | Multi-release jars, lambda mapping, >=90% method / >=80% opcode ground-truth metrics |
-| P10 Analyzer | Partial | Rule-based low-confidence NPE/bounds/arithmetic/cast/stack/OOM candidates | CFG/dataflow/callers, positive/negative metrics, >=75% top-3 benchmark |
+| P05 JVM parser | In progress (~60%, provisional) | C11 parser with constant-pool tag/reference validation, field/method/MethodType descriptor checks, class-file minor/preview version rules, Code and bytecode structure checks, branch/switch validation, stack maps and common standard attributes; `javap` differential and 10,000 JDK class-file checks are in CI; malformed CP and version regression tests added | Full JVM spec conformance audit, complete attribute semantics and MUTF-8 semantic integration remain; JVM parser fuzz-smoke was added to CI and is awaiting a fully green run |
+| P06 ByteBr CLI | Partial (~60%, provisional) | tz-parse/tz-restore/tz-verify; bounded class/JAR package creation, verification and restore; API round-trip tests; ZIP path/size and decompression bounds | Additional metadata fidelity, deterministic goldens and overwrite/extension matrix |
+| P07 Quality | Partial (~60%, provisional) | Unit tests, C sanitizers, synthetic crash corpus, `javap` differential, 10,000 JDK class-file corpus verification, 30-second core fuzz-smoke; JVM class-parser fuzz target added to the fuzz-smoke job | Long-duration fuzz soak, nightly crash triage automation, broader corpus and 24-hour release run |
+| P08 Crash parser | Partial (~60%, provisional) | Java stack traces with cause/suppressed relationships, thread dump state/locks/deadlock extraction, hs_err signal/JVM/problematic-frame extraction and opt-in redaction | Expand representative trace/hs_err corpus and test large-input streaming/performance |
+| P09 Finder | Partial (~60%, provisional) | Class/method/line mapping, bytecode instruction interval matching, conservative exception-opcode hints, malformed-input guards and regression tests | Multi-release JARs, lambda/source mapping and measured method/opcode ground-truth benchmarks |
+| P10 Analyzer | Partial (~60%, provisional) | Low-confidence exception-family candidates, exact frame-to-evidence linking, contradiction references, malformed-input guards and explicit limitations; no candidate is marked verified | CFG/dataflow/caller reasoning, labeled positive/negative benchmark and top-3 accuracy gate |
 
 ## Latest remote verification
 
-GitHub Actions CI run [#302](https://github.com/imohitsheoran/TraceZero/actions/runs/47559101283), commit `9d2537884e3780a4812058a983553d57257b5ad1541695e416a103f359831c5b`, completed successfully on 2026-12-05. All nine jobs passed: Python/schema/tests, C core with ASan/UBSan, Java corpus build, browser build/lint, clean-machine verification, secret scan, fuzz smoke, and JVM parser sanitizer build/tests.
+GitHub Actions CI run [#450](https://github.com/imohitsheoran/TraceZero/actions/runs/47583082466), commit `dae9aed238a231c3fda8f0ef46efc41226e6a9984f18773d4881733fe9fc7f4b`, completed successfully on 2026-12-06. All eight jobs passed: Python/schema/tests, C core with ASan/UBSan, Java corpus build, browser build/lint, clean-machine verification, secret scan, fuzz smoke, and JVM parser sanitizer build/tests.
 
-The corpus job compiles the 20 in-repository Java sources for Java 8, 11, 17 and 21 (80 generated class files). Task P01 and P02 acceptance gates are complete. This green run does not satisfy the remaining long-duration fuzzing, large JDK corpus, differential-validation, or Analyzer accuracy gates listed above.
+The corpus job compiles the 20 in-repository Java sources for Java 8, 11, 17 and 21 (80 generated class files). Task P01 and P02 acceptance gates are complete. That green run included the 10,000 JDK class-file corpus and `javap` differential checks. It does not satisfy long-duration fuzzing, full JVM spec conformance, or Analyzer accuracy gates. Later changes added stricter class-file version/constant-pool checks, Finder/Analyzer input guards, frontend history, backend request limits and a JVM parser fuzz-smoke stage; those changes are being revalidated in the current Actions run before they are treated as green.
 
 Phase 1 excludes native ELF/PE, .NET, DEX, Mach-O, LLM/Transformer, and dynamic reproduction.
+
+
+## Platform integration progress (provisional estimates)
+
+These percentages describe implementation breadth, not release acceptance or audited test coverage.
+
+| Workstream | Estimate | Current implementation | Main remaining work |
+|---|---:|---|---|
+| Evidence Maker / Reports | 60% | JSON/HTML/Markdown reports, .tzpkg bundle, offline verification, redaction hooks and API tests | Signature/key lifecycle, richer report evidence links and broader export acceptance |
+| Backend API | 60% | Class/JAR/diagnostic inspection, ByteBr endpoints, report endpoints, upload/body/archive limits | Authentication, PostgreSQL persistence, tenant isolation, queue/workers, audit and observability |
+| Frontend | 60% | Artifact upload, API inspection, evidence viewer, JSON export, ByteBr actions and browser-local investigation history | Login/projects, backend lifecycle, progress updates, full report integration and E2E tests |
+| Sandbox Phase 1 design | 60% | Trust boundaries, threat model, isolation alternatives, run lifecycle, fail-closed controls, abuse-case verification matrix and manifest contract | Independent security review and sign-off; no execution implementation is authorized in this phase |
+
+Sandbox execution remains disabled. These estimates do not mean the listed remaining acceptance gates are satisfied.
