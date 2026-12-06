@@ -63,11 +63,44 @@ export default function App() {
         verified: false, provenance: { artifact_sha256: digest, offset: '0x0' }
       }];
       const supportedArtifact = ['Java class file', 'ZIP / JAR archive', 'JVM diagnostic artifact', 'ByteBr package'].includes(artifactKind);
-      if (supportedArtifact && !API_BASE) {
-        throw new Error('Full parser is not available in this deployment. No analysis was performed and no header-only result was saved. Configure the local parser runtime before retrying.');
+      if (supportedArtifact && !API_BASE && artifactKind !== 'Java class file') {
+        throw new Error('This artifact needs the configured parser API. No header-only result was saved.');
       }
       let status = 'Header signature observed; structural parsing not requested';
-      if (API_BASE && supportedArtifact) {
+      if (!API_BASE && artifactKind === 'Java class file') {
+        const worker = new Worker('/jvm-parser.worker.js');
+        const parsed = await new Promise<Record<string, unknown>>((resolve, reject) => {
+          const id = crypto.randomUUID();
+          const timeout = window.setTimeout(() => { worker.terminate(); reject(new Error('Local JVM parser timed out.')); }, 30000);
+          worker.onmessage = (event: MessageEvent<{ id: string; ok: boolean; result?: Record<string, unknown>; error?: string }>) => {
+            if (event.data?.id !== id) return;
+            window.clearTimeout(timeout); worker.terminate();
+            if (event.data.ok && event.data.result) resolve(event.data.result);
+            else reject(new Error(event.data.error ?? 'Local JVM parser failed.'));
+          };
+          worker.onerror = () => { window.clearTimeout(timeout); worker.terminate(); reject(new Error('Could not load the local JVM WebAssembly parser.')); };
+          file.arrayBuffer().then(buffer => worker.postMessage({ id, bytes: buffer }, [buffer])).catch(error => { window.clearTimeout(timeout); worker.terminate(); reject(error); });
+        });
+        const className = String(parsed.class_name ?? '(unnamed)');
+        const fields = Array.isArray(parsed.fields) ? parsed.fields : [];
+        const methods = Array.isArray(parsed.methods) ? parsed.methods : [];
+        const interfaces = Array.isArray(parsed.interfaces) ? parsed.interfaces : [];
+        facts = [
+          { id: `class-${digest.slice(0, 12)}`, kind: 'class_structure',
+            claim: `Parsed class ${className}; class-file version ${String(parsed.major_version ?? '?')}.`,
+            source: 'jvm-parser-wasm', verified: true, provenance: { artifact_sha256: digest, offset: '0x0' } },
+          ...fields.map((field, index) => ({ id: `field-${index + 1}-${digest.slice(0, 8)}`, kind: 'field',
+            claim: `Field ${String((field as { name?: unknown }).name ?? '?')} ${String((field as { descriptor?: unknown }).descriptor ?? '')}`,
+            source: 'jvm-parser-wasm', verified: true, provenance: { artifact_sha256: digest, offset: 'class-file:field-table' } })),
+          ...methods.map((method, index) => ({ id: `method-${index + 1}-${digest.slice(0, 8)}`, kind: 'method',
+            claim: `Method ${String((method as { name?: unknown }).name ?? '?')} ${String((method as { descriptor?: unknown }).descriptor ?? '')}`,
+            source: 'jvm-parser-wasm', verified: true, provenance: { artifact_sha256: digest, offset: 'class-file:method-table' } })),
+          ...interfaces.map((name, index) => ({ id: `interface-${index + 1}-${digest.slice(0, 8)}`, kind: 'interface',
+            claim: `Implements ${String(name)}`, source: 'jvm-parser-wasm', verified: true,
+            provenance: { artifact_sha256: digest, offset: 'class-file:interfaces' } }))
+        ];
+        status = 'Local JVM WebAssembly parser completed';
+      } else if (API_BASE && supportedArtifact) {
         const body = new FormData(); body.append('file', file);
         const endpoint = artifactKind === 'Java class file' ? '/v1/inspect/class' : artifactKind === 'ZIP / JAR archive' ? '/v1/inspect/jar' : artifactKind === 'ByteBr package' ? '/v1/bytebr/verify' : '/v1/inspect/stacktrace';
         const response = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', body, credentials: 'include' });
