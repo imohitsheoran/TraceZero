@@ -372,6 +372,7 @@ static int validate_record_attribute(const TzJvmClass *c,const TzJvmAttribute *a
    TzJvmAttribute nested;uint32_t length;
    nested.name_index=rd_u16be(&r);length=rd_u32be(&r);nested.length=length;nested.data_offset=a->data_offset+r.pos;
    if(r.err||!cp_index_ok(c,nested.name_index,1u)||length>r.len-r.pos||
+      !attribute_context_allowed(c,&nested,ATTR_CONTEXT_RECORD_COMPONENT)||
       !validate_fixed_attribute(c,&nested))return 0;
    (void)rd_bytes(&r,length);
   }
@@ -617,8 +618,9 @@ static int attribute_context_allowed(const TzJvmClass *c,
    "SourceDebugExtension","BootstrapMethods","Module","ModulePackages",
    "ModuleTarget","ModuleResolution","ModuleHashes","ModuleMainClass",
    "NestHost","NestMembers","Record","PermittedSubclasses"};
- static const char *const no_code[]={"Signature","Synthetic","Deprecated",
-   "RuntimeVisibleAnnotations","RuntimeInvisibleAnnotations"};
+ static const char *const no_code[]={"Signature","RuntimeVisibleAnnotations",
+   "RuntimeInvisibleAnnotations"};
+ static const char *const no_record[]={"Synthetic","Deprecated"};
  static const char *const record_component[]={"Signature","RuntimeVisibleAnnotations",
    "RuntimeInvisibleAnnotations"};
  size_t i;
@@ -634,7 +636,10 @@ static int attribute_context_allowed(const TzJvmClass *c,
   if(cp_utf8_equals(c,a->name_index,no_code[i]))return context!=ATTR_CONTEXT_CODE;
  for(i=0u;i<sizeof(record_component)/sizeof(record_component[0]);i++)
   if(cp_utf8_equals(c,a->name_index,record_component[i]))
-   return context!=ATTR_CONTEXT_RECORD_COMPONENT||i<sizeof(record_component)/sizeof(record_component[0]);
+   return context!=ATTR_CONTEXT_CODE;
+ for(i=0u;i<sizeof(no_record)/sizeof(no_record[0]);i++)
+  if(cp_utf8_equals(c,a->name_index,no_record[i]))
+   return context!=ATTR_CONTEXT_CODE&&context!=ATTR_CONTEXT_RECORD_COMPONENT;
  return 1; /* Unknown attributes are opaque and context-neutral. */
 }
 static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m,
