@@ -841,7 +841,7 @@ TzJvmStatus tz_jvm_parse_class(const uint8_t *data,size_t length,TzJvmClass *out
 }
 
 TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribute *a,TzJvmCodeView *out) {
- Reader r;uint16_t i;uint32_t n;size_t end;
+ Reader r;uint16_t i,stack_maps=0u,visible_type_annotations=0u,invisible_type_annotations=0u;uint32_t n;size_t end;
  if(!cf||!a||!out||!cf->source||a->data_offset>cf->source_length||
     a->length>cf->source_length-a->data_offset) return TZ_JVM_E_ARGUMENT;
  memset(out,0,sizeof(*out));
@@ -867,6 +867,11 @@ TzJvmStatus tz_jvm_decode_code_attribute(const TzJvmClass *cf,const TzJvmAttribu
   TzJvmAttribute nested;uint32_t length;
   nested.name_index=rd_u16be(&r);length=rd_u32be(&r);nested.length=length;
   nested.data_offset=a->data_offset+r.pos;
+  if(cp_utf8_equals(cf,nested.name_index,"StackMapTable")&&++stack_maps>1u)return TZ_JVM_E_STRUCTURE;
+  if(cp_utf8_equals(cf,nested.name_index,"RuntimeVisibleTypeAnnotations")&&
+     ++visible_type_annotations>1u)return TZ_JVM_E_STRUCTURE;
+  if(cp_utf8_equals(cf,nested.name_index,"RuntimeInvisibleTypeAnnotations")&&
+     ++invisible_type_annotations>1u)return TZ_JVM_E_STRUCTURE;
   if(!cp_index_ok(cf,nested.name_index,1u)||length>r.len-r.pos||
      !attribute_context_allowed(cf,&nested,ATTR_CONTEXT_CODE)||
      !validate_fixed_attribute(cf,&nested))return TZ_JVM_E_STRUCTURE;
