@@ -898,6 +898,41 @@ static int validate_attribute_uniqueness(const TzJvmClass *c,
  }
  return 1;
 }
+static int method_descriptor_parameter_count(const TzJvmClass *c,
+                                                   uint16_t descriptor_index,
+                                                   uint8_t *count_out) {
+ const TzJvmCpEntry *descriptor;
+ size_t pos=1u;
+ unsigned count=0u;
+ if(!count_out||!cp_index_ok(c,descriptor_index,1u))return 0;
+ descriptor=&c->constant_pool[descriptor_index];
+ if(descriptor->length<3u||descriptor->bytes[0]!='(')return 0;
+ while(pos<descriptor->length&&descriptor->bytes[pos]!=')') {
+  while(pos<descriptor->length&&descriptor->bytes[pos]=='[')pos++;
+  if(pos>=descriptor->length)return 0;
+  if(descriptor->bytes[pos]=='L') {
+   pos++;
+   while(pos<descriptor->length&&descriptor->bytes[pos]!=';')pos++;
+   if(pos>=descriptor->length)return 0;
+   pos++;
+  } else {
+   if(strchr("BCDFIJSZ",descriptor->bytes[pos])==NULL)return 0;
+   pos++;
+  }
+  if(++count>255u)return 0;
+ }
+ if(pos>=descriptor->length||descriptor->bytes[pos]!=')')return 0;
+ *count_out=(uint8_t)count;
+ return 1;
+}
+static int parameter_annotation_count_matches(const TzJvmClass *c,
+                                                const TzJvmMember *m,
+                                                const TzJvmAttribute *a) {
+ uint8_t expected;
+ if(!method_descriptor_parameter_count(c,m->descriptor_index,&expected)||
+    a->length==0u)return 0;
+ return c->source[a->data_offset]==expected;
+}
 static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m,
                                       int is_method) {
  uint16_t i,constant_values=0u;
@@ -907,6 +942,10 @@ static int validate_member_attributes(const TzJvmClass *c,const TzJvmMember *m,
   const TzJvmAttribute *attribute=&m->attributes[i];
   if(!attribute_context_allowed(c,attribute,is_method?ATTR_CONTEXT_METHOD:ATTR_CONTEXT_FIELD)||
      !validate_fixed_attribute(c,attribute))return 0;
+  if(is_method&&
+     (cp_utf8_equals(c,attribute->name_index,"RuntimeVisibleParameterAnnotations")||
+      cp_utf8_equals(c,attribute->name_index,"RuntimeInvisibleParameterAnnotations"))&&
+     !parameter_annotation_count_matches(c,m,attribute))return 0;
   if(cp_utf8_equals(c,attribute->name_index,"ConstantValue")) {
    constant_values++;
    if(is_method||constant_values>1u||
