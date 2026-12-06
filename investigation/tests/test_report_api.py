@@ -181,3 +181,46 @@ def test_report_html_keeps_its_narrow_inline_style_policy():
     assert "style-src 'unsafe-inline'" in policy
     assert "frame-ancestors 'none'" in policy
     assert response.headers["x-content-type-options"] == "nosniff"
+
+
+def test_api_key_gate_requires_configured_key(monkeypatch):
+    monkeypatch.setenv("TRACEZERO_ENV", "production")
+    monkeypatch.setenv("TRACEZERO_API_KEY", "test-secret-key")
+
+    missing = client.post("/v1/reports", json={"investigation": {}, "evidence": []})
+    assert missing.status_code == 401
+    assert missing.headers["www-authenticate"] == "ApiKey"
+
+    invalid = client.post(
+        "/v1/reports",
+        json={"investigation": {}, "evidence": []},
+        headers={"X-TraceZero-API-Key": "wrong-key"},
+    )
+    assert invalid.status_code == 401
+
+    accepted = client.post(
+        "/v1/reports",
+        json={"investigation": {}, "evidence": []},
+        headers={"X-TraceZero-API-Key": "test-secret-key"},
+    )
+    assert accepted.status_code == 200
+
+
+def test_production_fails_closed_without_api_key(monkeypatch):
+    monkeypatch.setenv("TRACEZERO_ENV", "production")
+    monkeypatch.delenv("TRACEZERO_API_KEY", raising=False)
+
+    response = client.post("/v1/reports", json={"investigation": {}, "evidence": []})
+    assert response.status_code == 503
+    assert response.json()["detail"] == "API authentication is not configured"
+
+    # Health probes remain available so deployment orchestrators can report status.
+    assert client.get("/health").status_code == 200
+
+
+def test_development_mode_remains_usable_without_api_key(monkeypatch):
+    monkeypatch.setenv("TRACEZERO_ENV", "development")
+    monkeypatch.delenv("TRACEZERO_API_KEY", raising=False)
+
+    response = client.post("/v1/reports", json={"investigation": {}, "evidence": []})
+    assert response.status_code == 200
