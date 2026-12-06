@@ -286,17 +286,27 @@ static int attr_payload_u2_index(const TzJvmClass *c,const TzJvmAttribute *a,uin
 }
 static int annotation_value(Reader *r,const TzJvmClass *c,unsigned depth);
 static int annotation_body(Reader *r,const TzJvmClass *c,unsigned depth) {
- uint16_t type_index=rd_u16be(r),pairs,i;
+ uint16_t type_index=rd_u16be(r),pairs,i,*names;
  const TzJvmCpEntry *type;
  if(r->err||!cp_index_ok(c,type_index,1u))return 0;
  type=&c->constant_pool[type_index];
  if(!tz_jvm_validate_descriptor(type->bytes,type->length,0)||type->bytes[0]!='L')return 0;
  pairs=rd_u16be(r);
+ names=pairs?(uint16_t*)calloc(pairs,sizeof(uint16_t)):NULL;
+ if(pairs&&!names)return 0;
  for(i=0;i<pairs;i++) {
-  uint16_t name=rd_u16be(r);
-  if(!cp_index_ok(c,name,1u)||!annotation_value(r,c,depth+1u))return 0;
+  uint16_t name=rd_u16be(r),j;
+  if(!cp_index_ok(c,name,1u)){free(names);return 0;}
+  for(j=0;j<i;j++) {
+   const TzJvmCpEntry *left=&c->constant_pool[names[j]],*right=&c->constant_pool[name];
+   if(left->length==right->length&&memcmp(left->bytes,right->bytes,left->length)==0) {
+    free(names);return 0;
+   }
+  }
+  names[i]=name;
+  if(!annotation_value(r,c,depth+1u)){free(names);return 0;}
  }
- return !r->err;
+ free(names);return !r->err;
 }
 static int annotation_value(Reader *r,const TzJvmClass *c,unsigned depth) {
  uint8_t tag;uint16_t ix;
