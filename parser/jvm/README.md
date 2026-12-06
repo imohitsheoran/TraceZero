@@ -28,7 +28,7 @@ CI builds the parser with strict compiler warnings, runs parser tests and a real
 
 - The parser is a class-file format and structural/operand validator, not a complete JVM bytecode verifier: it does not perform full operand-stack type-flow, control-flow type inference, or runtime linkage/access checks.
 - Unknown attributes remain opaque after their declared byte ranges are bounds-checked.
-- Generic-signature grammar and every nested semantic constraint of all standard attributes are not yet exhaustively implemented.
+- Generic-signature grammar is validated for class, field, and method signatures, including type parameters, bounds, type arguments, arrays, type variables, and throws signatures. Remaining standard-attribute nested semantic constraints are not yet exhaustive.
 - It does not load or execute classes, resolve dependencies, or reproduce runtime behavior.
 
 Input is untrusted. Parsing uses the shared bounded Reader, rejects malformed/truncated data and trailing bytes, caps member counts, and reports a stable status plus byte offset. The parser is suitable for static inspection only.
