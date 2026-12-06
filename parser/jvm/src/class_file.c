@@ -443,20 +443,34 @@ static int validate_module_attribute(const TzJvmClass *c,const TzJvmAttribute *a
   return !r.err&&r.pos==r.len;
  }
  if(cp_utf8_equals(c,a->name_index,"ModulePackages")) {
-  n=rd_u16be(&r);for(i=0;i<n;i++){ix=rd_u16be(&r);if(!cp_index_ok(c,ix,20u))return 0;}
-  return !r.err&&r.pos==r.len;
+  uint16_t *seen=(uint16_t*)calloc(65535u,sizeof(uint16_t));
+  if(!seen)return 0;
+  n=rd_u16be(&r);
+  for(i=0;i<n;i++){
+   ix=rd_u16be(&r);
+   if(!cp_index_ok(c,ix,20u)||module_duplicate(seen,i,ix)){free(seen);return 0;}
+   seen[i]=ix;
+  }
+  free(seen);return !r.err&&r.pos==r.len;
  }
  if(cp_utf8_equals(c,a->name_index,"ModuleTarget")) {
   ix=rd_u16be(&r);return !r.err&&r.pos==r.len&&(ix==0u||cp_index_ok(c,ix,1u));
  }
  if(cp_utf8_equals(c,a->name_index,"ModuleResolution")) {
-  (void)rd_u16be(&r);return !r.err&&r.pos==r.len;
+  uint16_t flags=rd_u16be(&r);
+  return !r.err&&r.pos==r.len&&(flags&~0x000fu)==0u;
  }
  if(cp_utf8_equals(c,a->name_index,"ModuleHashes")) {
-  ix=rd_u16be(&r);if(!cp_index_ok(c,ix,1u))return 0;
+  uint16_t *seen=(uint16_t*)calloc(65535u,sizeof(uint16_t));
+  ix=rd_u16be(&r);if(!cp_index_ok(c,ix,1u)||!seen){free(seen);return 0;}
   n=rd_u16be(&r);
-  for(i=0;i<n;i++){uint16_t module=rd_u16be(&r),len=rd_u16be(&r);if(!cp_index_ok(c,module,19u)||rd_bytes(&r,len)==NULL)return 0;}
-  return !r.err&&r.pos==r.len;
+  for(i=0;i<n;i++){
+   uint16_t module=rd_u16be(&r),len=rd_u16be(&r);
+   if(!cp_index_ok(c,module,19u)||module_duplicate(seen,i,module)||
+      (len&&rd_bytes(&r,len)==NULL)){free(seen);return 0;}
+   seen[i]=module;
+  }
+  free(seen);return !r.err&&r.pos==r.len;
  }
  return 0;
 }
