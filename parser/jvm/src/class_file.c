@@ -151,16 +151,33 @@ static int parse_members(Reader *r,TzJvmClass *c,uint16_t count,TzJvmMember **ou
  *out=m;return !r->err;
 }
 static int valid_mutf8_entry(const TzJvmCpEntry *entry) {
- char *decoded;
- size_t decoded_length=0u;
- int valid;
+ size_t i=0u;
  if(!entry||(!entry->bytes&&entry->length))return 0;
- decoded=(char*)malloc((size_t)entry->length+1u);
- if(!decoded)return 0;
- valid=tz_mutf8_decode(entry->bytes,entry->length,decoded,
-                       (size_t)entry->length+1u,&decoded_length);
- free(decoded);
- return valid;
+ while(i<entry->length) {
+  uint8_t first=entry->bytes[i++];
+  if(first>=1u&&first<=0x7fu)continue;
+  if((first&0xe0u)==0xc0u) {
+   uint8_t second;
+   if(i>=entry->length)return 0;
+   second=entry->bytes[i++];
+   if((second&0xc0u)!=0x80u)return 0;
+   if(first==0xc0u) { if(second!=0x80u)return 0; }
+   else if(first<0xc2u)return 0;
+   continue;
+  }
+  if((first&0xf0u)==0xe0u) {
+   uint8_t second,third;
+   if(entry->length-i<2u)return 0;
+   second=entry->bytes[i++];third=entry->bytes[i++];
+   if((second&0xc0u)!=0x80u||(third&0xc0u)!=0x80u||
+      (first==0xe0u&&second<0xa0u))return 0;
+   /* JVM MUTF-8 stores UTF-16 code units: isolated surrogate units
+      are valid class-file data and must not be rejected as UTF-8 scalars. */
+   continue;
+  }
+  return 0; /* Raw NUL and four-byte/invalid leading bytes are forbidden. */
+ }
+ return 1;
 }
 static int validate_cp(const TzJvmClass *c) {
  uint16_t i;
