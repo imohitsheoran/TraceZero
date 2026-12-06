@@ -92,6 +92,8 @@ static int validate_cp(const TzJvmClass *c) {
    if((e->tag==16u&&c->major_version<51u)||
       ((e->tag==19u||e->tag==20u)&&c->major_version<53u)||
       !cp_index_ok(c,e->a,1u)) return 0;
+   if(e->tag==16u&&!tz_jvm_validate_descriptor(
+      c->constant_pool[e->a].bytes,c->constant_pool[e->a].length,1))return 0;
    break;
   case 9: case 10: case 11: {
    const TzJvmCpEntry *nt;
