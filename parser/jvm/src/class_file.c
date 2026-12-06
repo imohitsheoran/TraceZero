@@ -199,6 +199,7 @@ static int valid_mutf8_entry(const TzJvmCpEntry *entry) {
  }
  return 1;
 }
+static int cp_member_name_equals(const TzJvmClass *c,uint16_t ref,const char *name);
 static int validate_cp(const TzJvmClass *c) {
  uint16_t i;
  for(i=1;i<c->constant_pool_count;i++){
@@ -240,6 +241,11 @@ static int validate_cp(const TzJvmClass *c) {
       ((e->a==5u||e->a==8u) && c->constant_pool[e->b].tag!=10u) ||
       ((e->a==6u||e->a==7u) && c->constant_pool[e->b].tag!=10u && c->constant_pool[e->b].tag!=11u) ||
       (e->a==9u && c->constant_pool[e->b].tag!=11u)) return 0;
+   if(e->a==8u) {
+    if(!cp_member_name_equals(c,e->b,"<init>"))return 0;
+   } else if(e->a>=5u&&
+      (cp_member_name_equals(c,e->b,"<init>")||
+       cp_member_name_equals(c,e->b,"<clinit>")))return 0;
    break;
   case 17: case 18: {
    const TzJvmCpEntry *nt;
