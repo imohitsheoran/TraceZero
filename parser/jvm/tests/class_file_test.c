@@ -149,6 +149,7 @@ int main(int argc,char **argv){
   static const uint8_t parameter_name[]="RuntimeVisibleParameterAnnotations";
   uint8_t good[]={0,1,0,1,0,1,0,2,'I',0,3};
   uint8_t bad_tag[]={0,1,0,1,0,1,0,2,'X',0,3};
+  uint8_t duplicate_element[]={0,1,0,1,0,2,0,2,'I',0,3,0,2,'I',0,3};
   uint8_t type_good[]={0,1,0x13,0,0,1,0,1,0,2,'I',0,3};
   uint8_t default_good[]={'I',0,3};
   uint8_t parameter_good[]={1,0,1,0,1,0,1,0,2,'I',0,3};
@@ -162,6 +163,8 @@ int main(int argc,char **argv){
   cf.constant_pool=cp;cf.constant_pool_count=5;cf.source=good;cf.source_length=sizeof(good);
   a.name_index=4;a.length=sizeof(good);
   assert(tz_jvm_validate_annotation_attribute(&cf,&a)==1);
+  cf.source=duplicate_element;cf.source_length=sizeof(duplicate_element);a.length=sizeof(duplicate_element);
+  assert(tz_jvm_validate_annotation_attribute(&cf,&a)==0);
   cf.source=bad_tag;cf.source_length=sizeof(bad_tag);a.length=sizeof(bad_tag);
   assert(tz_jvm_validate_annotation_attribute(&cf,&a)==0);
   cp[4].bytes=type_name;cp[4].length=(uint16_t)(sizeof(type_name)-1u);
