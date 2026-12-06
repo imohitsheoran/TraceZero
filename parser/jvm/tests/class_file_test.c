@@ -198,6 +198,9 @@ int main(int argc,char **argv){
   cp[2].bytes=int_desc;
   cf.source=module_good;cf.source_length=sizeof(module_good);a.name_index=4;a.length=sizeof(module_good);
   assert(tz_jvm_validate_attribute(&cf,&a)==1);
+  module_good[3]=1u; /* ACC_MODULE has no low-bit flags. */
+  assert(tz_jvm_validate_attribute(&cf,&a)==0);
+  module_good[3]=0u;
   module_good[1]=0;
   assert(tz_jvm_validate_attribute(&cf,&a)==0);
  }
